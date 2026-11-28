@@ -403,7 +403,8 @@ namespace com.osakishokai.vpm.shadowpickup.editor
                             sources = clusterSources,
                             parts = group.parts,
                             desktopLocalBoundsCenter = group.desktopLocalBoundsCenter,
-                            desktopLocalBoundsExtents = group.desktopLocalBoundsExtents
+                            desktopLocalBoundsExtents = group.desktopLocalBoundsExtents,
+                            returnDelay = group.returnDelay
                         };
 
                         Vector3 poolBase = PoolBaseForGroup(poolY, groupOrdinal++, scene.buildIndex);
