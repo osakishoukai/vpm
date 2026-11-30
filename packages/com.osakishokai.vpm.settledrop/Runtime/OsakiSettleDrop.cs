@@ -5,6 +5,7 @@
 // 面: Default・Environment・Walkthrough(17) のトリガーでないコライダー。人を止めたくない机・棚は、天板に合わせた
 //     見えない BoxCollider を層 17(Walkthrough)で置く(人はすり抜け、物だけ載る)。
 // 寝かせて置く物(煙草・ペン等)には付けない(必ず立てる)。
+// 自分の子のコライダー(盆の上の床など)は面にしない(飛ばしてその下を探す)。
 using UdonSharp;
 using UnityEngine;
 using VRC.SDKBase;
@@ -46,8 +47,19 @@ namespace com.osakishokai.vpm.settledrop
             VRCPickup pu = (VRCPickup)GetComponent(typeof(VRCPickup));
             if (pu != null && pu.IsHeld) return;
             Vector3 foot = transform.position + Vector3.down * bottom;
+            Vector3 from = foot + Vector3.up * 0.05f;
+            float left = reach + 0.05f;
             RaycastHit hit;
-            if (!Physics.Raycast(foot + Vector3.up * 0.05f, Vector3.down, out hit, reach + 0.05f, surfaceMask, QueryTriggerInteraction.Ignore)) return;
+            // 自分の子のコライダー(盆・皿の上に物が載る床など)に当たったら、その少し下から探し直す
+            for (int i = 0; ; i++)
+            {
+                if (i >= 8 || left <= 0f) return;
+                if (!Physics.Raycast(from, Vector3.down, out hit, left, surfaceMask, QueryTriggerInteraction.Ignore)) return;
+                if (!hit.collider.transform.IsChildOf(transform)) break;
+                float step = hit.distance + 0.001f;
+                from += Vector3.down * step;
+                left -= step;
+            }
             transform.SetPositionAndRotation(hit.point + Vector3.up * bottom, Quaternion.Euler(0f, transform.rotation.eulerAngles.y, 0f));
         }
     }
