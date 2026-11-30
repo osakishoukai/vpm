@@ -1,4 +1,4 @@
-// 大崎商会の標準の陶器・磁器。見る向きに付く照り返し(matcap の考え)で、映す物の少ないワールドでもつやが見える。
+// 大崎商会の標準の陶器・磁器。目の位置から見た向きに付く照り返し(頭の傾きでは動かない)で、映す物の少ないワールドでもつやが見える。
 // 元は FlatCafeWorldDev の FCWD_Porcelain(CafePlume #23 でぱんが通した見た目)。違いは焼いた光(ライトマップ)を受けることだけ:
 // 焼いたワールドでは Standard に戻すしかなく、つや 1 でもマットに見えた(ObaachanNoIe #77)。
 // _MetalMask の R = 金(縁の金彩など)。不透明・Cull Back・Quest 可。焼く時の色と影は Fallback の Standard から借りる。
@@ -85,7 +85,11 @@ Shader "Osaki/VPM/Porcelain"
                 float spec = pow(saturate(dot(n, h)), _Gloss) * 1.5;
                 float3 col = diffuse + spec * _LightColor0.rgb;
 
-                float3 vn = normalize(mul((float3x3)UNITY_MATRIX_V, n));
+                // 照り返しの向きは「目の位置から見た向き」と世界の上で決める。カメラの行列(頭の傾き・首振り)を使うと、
+                // 頭を動かしただけで照り返しが物の上を滑る(ぱん 2026-11-30「頭を動かすとハイライトが動いてしまう…物理的構造として異常」)
+                float3 vu = float3(0, 1, 0) - vdir * vdir.y;
+                vu = dot(vu, vu) > 1e-6 ? normalize(vu) : normalize(float3(0, 0, 1) - vdir * vdir.z);
+                float3 vn = float3(dot(n, cross(vu, vdir)), dot(n, vu), dot(n, vdir));
                 float s1 = pow(saturate(dot(vn, normalize(float3(-0.45, 0.55, 0.70)))), _Gloss);
                 float s2 = pow(saturate(dot(vn, normalize(float3(0.55, -0.25, 0.80)))), _Gloss * 2) * 0.5;
                 col += (s1 + s2) * _Studio;
