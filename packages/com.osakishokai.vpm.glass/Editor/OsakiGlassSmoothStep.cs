@@ -48,7 +48,33 @@ namespace com.osakishokai.vpm.glass.editor
         }
 
         // 変える所が無ければ null
-        static Mesh Smooth(Mesh src, List<int> subs)
+        static Mesh Smooth(Mesh orig, List<int> subs)
+        {
+            // Read/Write の無いメッシュは、VRChat のビルドの中では頂点を読めない(読むとエラーが出て、ならしも効かない)。読める写しを作って読み、最後に読めない設定へ戻す
+            var src = orig;
+            if (!orig.isReadable)
+            {
+                src = Object.Instantiate(orig);
+                SetReadable(src, true);
+            }
+            var m = SmoothReadable(src, subs);
+            if (src != orig)
+            {
+                Object.DestroyImmediate(src);
+                if (m != null) SetReadable(m, false);
+            }
+            if (m != null) m.name = orig.name + "_GlassSmooth";
+            return m;
+        }
+
+        static void SetReadable(Mesh m, bool on)
+        {
+            var so = new UnityEditor.SerializedObject(m);
+            so.FindProperty("m_IsReadable").boolValue = on;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static Mesh SmoothReadable(Mesh src, List<int> subs)
         {
             var vs = src.vertices;
             var ns = src.normals;
@@ -136,7 +162,6 @@ namespace com.osakishokai.vpm.glass.editor
             if (copyFrom.Count > 0 && src.blendShapeCount > 0) return null;   // 頂点を足すとブレンドシェイプが合わなくなる
 
             var m = Object.Instantiate(src);
-            m.name = src.name + "_GlassSmooth";
             if (copyFrom.Count > 0)
             {
                 if (outV.Count > 65535) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
