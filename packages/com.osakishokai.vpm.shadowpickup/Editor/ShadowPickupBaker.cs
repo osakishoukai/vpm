@@ -360,8 +360,15 @@ namespace com.osakishokai.vpm.shadowpickup.editor
                         {
                             foreach (SourceInstance s in group.sources)
                             {
-                                GameObject realInst = (GameObject)PrefabUtility.InstantiatePrefab(group.realPrefab, scene);
-                                realInst.transform.SetParent(s.marker.transform.parent, false);
+                                // Instantiate under an inactive holder so Awake runs only after the
+                                // instance is at the marker's place: in Play mode ClientSim's ObjectSync
+                                // helper records its respawn point in Awake (it was the origin before).
+                                Transform parent = s.marker.transform.parent;
+                                GameObject holder = new GameObject("ShadowPickupHolder");
+                                holder.SetActive(false);
+                                if (parent != null) holder.transform.SetParent(parent, false);
+                                else SceneManager.MoveGameObjectToScene(holder, scene);
+                                GameObject realInst = (GameObject)PrefabUtility.InstantiatePrefab(group.realPrefab, holder.transform);
                                 realInst.transform.localPosition = s.marker.transform.localPosition;
                                 realInst.transform.localRotation = s.marker.transform.localRotation;
                                 realInst.transform.localScale = s.marker.transform.localScale;
@@ -371,6 +378,9 @@ namespace com.osakishokai.vpm.shadowpickup.editor
                                 if (mode == ShadowPickupBakeMode.Play)
                                     foreach (UdonBehaviour behaviour in realInst.GetComponentsInChildren<UdonBehaviour>(true))
                                         behaviour.InitializeUdonContent();
+                                realInst.transform.SetParent(parent, false);
+                                if (parent == null) SceneManager.MoveGameObjectToScene(realInst, scene);
+                                Object.DestroyImmediate(holder);
                                 virtualizedSourcesToDestroy.Add(s.marker.gameObject);
                             }
                         }
