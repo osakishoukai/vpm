@@ -395,7 +395,14 @@ UNITY_DECLARE_SCREENSPACE_TEXTURE(_CameraDepthTexture);
 float4 _CameraDepthTexture_TexelSize;
 float _VRChatMirrorMode;
 
-bool hasDepth() { return _CameraDepthTexture_TexelSize.z > 16 && _VRChatMirrorMode == 0; }
+// 深度の絵が今のカメラの物か(大きさが画面と合う。横は VR の左右並びも)。Editor の Play では、深度を作らないカメラにも
+// 別のカメラ(Scene ビュー等)の深度が残り、それで液が全部切られた。合わなければ深度なしの描き方にする
+bool hasDepth()
+{
+    float2 s = _CameraDepthTexture_TexelSize.zw;
+    bool mine = abs(s.y - _ScreenParams.y) < 1.5 && (abs(s.x - _ScreenParams.x) < 1.5 || abs(s.x - 2 * _ScreenParams.x) < 1.5);
+    return s.x > 16 && mine && _VRChatMirrorMode == 0;
+}
 
 v2f vertLiquid(appdata v)
 {
