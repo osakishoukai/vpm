@@ -25,6 +25,10 @@ namespace com.osakishokai.vpm.shadowpickup
         [Min(0f)]
         public float returnDelay = ShadowPickupPool.ReturnDelay;
 
+        [Tooltip("How many of this group can be held at once (all players together). One value per group (realPrefab): the authoring prefab root's value is used. Each idle real pickup costs ~32 us per frame on Quest.")]
+        [Range(1, ShadowPickupPool.MaxCapacity)]
+        public int realCount = ShadowPickupPool.Capacity;
+
 #if UNITY_EDITOR
         private void OnValidate()
         {

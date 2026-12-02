@@ -230,6 +230,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             public GameObject prefab;
             public GameObject realPrefab;
             public float returnDelay = ShadowPickupPool.ReturnDelay;
+            public int realCount = ShadowPickupPool.Capacity;
             public List<SourceInstance> sources = new List<SourceInstance>();
             public List<RenderPart> parts = new List<RenderPart>();
             public Vector3 desktopLocalBoundsCenter;
@@ -290,7 +291,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
         {
             Scene scene = SceneManager.GetActiveScene();
             List<Group> groups = CollectGroups(scene, true);
-            List<Group> virtualGroupsList = groups.Where(g => g.sources.Count > ShadowPickupPool.Capacity).ToList();
+            List<Group> virtualGroupsList = groups.Where(g => g.sources.Count > g.realCount).ToList();
 
             if (virtualGroupsList.Count > 0 && FindSceneDescriptor(scene) == null)
                 throw new BuildFailedException("ShadowPickup requires a VRC Scene Descriptor when at least one group will be virtualized.");
@@ -350,11 +351,11 @@ namespace com.osakishokai.vpm.shadowpickup.editor
 
                 foreach (Group group in groups.OrderBy(g => g.prefabPath, StringComparer.Ordinal))
                 {
-                    // <= Capacity: no virtualization benefit.
+                    // <= realCount: no virtualization benefit.
                     // If realPrefab is set (standard for lightweight authoring), swap
                     // in real instances so pickups retain Colliders/Rigidbody/VRCPickup.
                     // If no realPrefab, keep authored instances and remove only the marker.
-                    if (group.sources.Count <= ShadowPickupPool.Capacity)
+                    if (group.sources.Count <= group.realCount)
                     {
                         if (group.realPrefab != null)
                         {
@@ -414,7 +415,8 @@ namespace com.osakishokai.vpm.shadowpickup.editor
                             parts = group.parts,
                             desktopLocalBoundsCenter = group.desktopLocalBoundsCenter,
                             desktopLocalBoundsExtents = group.desktopLocalBoundsExtents,
-                            returnDelay = group.returnDelay
+                            returnDelay = group.returnDelay,
+                            realCount = group.realCount
                         };
 
                         Vector3 poolBase = PoolBaseForGroup(poolY, groupOrdinal++, scene.buildIndex);
@@ -528,7 +530,8 @@ namespace com.osakishokai.vpm.shadowpickup.editor
                         guid = !string.IsNullOrEmpty(realPrefabPath) ? AssetDatabase.AssetPathToGUID(realPrefabPath) : AssetDatabase.AssetPathToGUID(path),
                         prefab = prefab,
                         realPrefab = realPrefab,
-                        returnDelay = rootMarker != null ? rootMarker.returnDelay : ShadowPickupPool.ReturnDelay
+                        returnDelay = rootMarker != null ? rootMarker.returnDelay : ShadowPickupPool.ReturnDelay,
+                        realCount = rootMarker != null ? Mathf.Clamp(rootMarker.realCount, 1, ShadowPickupPool.MaxCapacity) : ShadowPickupPool.Capacity
                     };
                     byGroupKey.Add(groupKey, group);
                 }
@@ -698,7 +701,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             ShadowPickupPool pool = groupRoot.AddUdonSharpComponent<ShadowPickupPool>();
             pool.instances = instancing;
 
-            ShadowPickupSlot[] slots = new ShadowPickupSlot[ShadowPickupPool.Capacity];
+            ShadowPickupSlot[] slots = new ShadowPickupSlot[group.realCount];
             for (int i = 0; i < slots.Length; i++)
             {
                 Vector3 poolPosition = poolBase + new Vector3((i % 4) * SlotSpacing, 0f, (i / 4) * SlotSpacing);
@@ -1029,13 +1032,14 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             EditorGUILayout.PropertyField(serializedObject.FindProperty("realPrefab"), new GUIContent("Real Prefab", "Dedicated real pickup prefab instantiated for pool slots. If empty, this prefab itself is used as the real slot."));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("variantID"), new GUIContent("Variant ID", "Variant / flavor ID (0..15) used for 4x4 atlas rendering."));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("returnDelay"), new GUIContent("Return Delay", "Seconds after a drop until the real pickup returns to its shadow (per group; the authoring prefab root's value is used)."));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("realCount"), new GUIContent("Real Count", "How many of this group can be held at once, all players together (per group; the authoring prefab root's value is used). Groups of this many or fewer stay ordinary pickups."));
             serializedObject.ApplyModifiedProperties();
 
             EditorGUILayout.Space();
             EditorGUILayout.HelpBox(
                 "Attach ShadowPickup to the ROOT of a VRC Pickup prefab.\n\n" +
                 "Real Prefab: Dedicated real pickup prefab instantiated for pool slots (optional).\n" +
-                "Constants: Pool=8, VR activation=0.15m, VR release=0.25m, Desktop view-ray range=2m, Drop return=5s.\n\n" +
+                "Constants: VR activation=0.15m, VR release=0.25m, Desktop view-ray range=2m, Drop return=5s.\n\n" +
                 "The same Prefab Asset must be used for every instance in a group. Scene-instance visual overrides are not represented by the Shadow state.",
                 MessageType.Info);
 

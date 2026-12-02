@@ -18,9 +18,11 @@ namespace com.osakishokai.vpm.shadowpickup
     public class ShadowPickupPool : UdonSharpBehaviour
     {
         // Product decisions: intentionally code constants, not inspector settings.
-        // Idle real pickups per group (= how many of one kind can be held at once, all players together). Kept small:
+        // Default real pickups per group (= how many of one kind can be held at once, all players together). Kept small:
         // each idle one (VRC_Pickup + ObjectSync, parked kinematic) costs ~32 us per frame on Quest.
+        // A group may set its own count (ShadowPickup.realCount, 1..MaxCapacity); at runtime the pool uses slots.Length.
         public const int Capacity = 4;
+        public const int MaxCapacity = 16;
         public const int MaxLogicalInstances = 1023;
         public const int EmptyIndex = 1023; // 10-bit sentinel; valid logical indices are 0..1022.
         public const float ActivationDistance = 0.15f;
@@ -41,8 +43,9 @@ namespace com.osakishokai.vpm.shadowpickup
         private const float LateJoinSnapshotDelay = 2.0f;
         private const float LateJoinInteractionGrace = 3.0f;
 
-        // NetPickup packs: slot[3] + logicalIndex[10] + claimantPlayerId[10] = 23 bits.
-        private const int SlotBits = 3;
+        // NetPickup packs: slot[4] + logicalIndex[10] + claimantPlayerId[10] = 24 bits.
+        private const int SlotBits = 4;
+        private const int SlotMask = (1 << SlotBits) - 1;
         private const int IndexBits = 10;
         private const int IndexMask = (1 << IndexBits) - 1;
         private const int PlayerBits = 10;
@@ -53,6 +56,7 @@ namespace com.osakishokai.vpm.shadowpickup
 
         // Local mirror of the ONLY public ShadowPickup state.
         // Never make these synced variables.
+        private int slotCount; // = slots.Length (the group's realCount)
         private int[] publicIndices;
         private int[] claimantIds;
         private bool[] leftPoolRegion;
@@ -77,16 +81,17 @@ namespace com.osakishokai.vpm.shadowpickup
         private void InitializeRuntimeState()
         {
             if (runtimeInitialized) return;
-            if (slots == null || slots.Length != Capacity) return;
+            if (slots == null || slots.Length < 1 || slots.Length > MaxCapacity) return;
+            slotCount = slots.Length;
 
-            publicIndices = new int[Capacity];
-            claimantIds = new int[Capacity];
-            leftPoolRegion = new bool[Capacity];
-            mappingReceivedAt = new float[Capacity];
-            unavailableIndices = new int[Capacity * 2];
-            hiddenIndices = new int[Capacity * 2];
+            publicIndices = new int[slotCount];
+            claimantIds = new int[slotCount];
+            leftPoolRegion = new bool[slotCount];
+            mappingReceivedAt = new float[slotCount];
+            unavailableIndices = new int[slotCount * 2];
+            hiddenIndices = new int[slotCount * 2];
 
-            for (int i = 0; i < Capacity; i++)
+            for (int i = 0; i < slotCount; i++)
             {
                 publicIndices[i] = EmptyIndex;
                 claimantIds[i] = -1;
@@ -106,7 +111,7 @@ namespace com.osakishokai.vpm.shadowpickup
             if (!runtimeInitialized) InitializeRuntimeState();
             // The instance count and the slot array never change at runtime, so once ready it stays ready (this used to be a
             // cross-behaviour call every frame in every pool).
-            readyCached = runtimeInitialized && instances != null && instances._InstanceCount() > 0 && slots != null && slots.Length == Capacity;
+            readyCached = runtimeInitialized && instances != null && instances._InstanceCount() > 0 && slots != null && slots.Length == slotCount;
             return readyCached;
         }
 
@@ -148,7 +153,7 @@ namespace com.osakishokai.vpm.shadowpickup
             if (scanDue || anyLocal)
             {
                 bool stillLocal = false;
-                for (int i = 0; i < Capacity; i++)
+                for (int i = 0; i < slotCount; i++)
                 {
                     ShadowPickupSlot slot = slots[i];
                     if (slot == null) continue;
@@ -212,7 +217,7 @@ namespace com.osakishokai.vpm.shadowpickup
 
         public int PublicIndexAt(int slotIndex)
         {
-            if (!runtimeInitialized || publicIndices == null || slotIndex < 0 || slotIndex >= Capacity) return EmptyIndex;
+            if (!runtimeInitialized || publicIndices == null || slotIndex < 0 || slotIndex >= slotCount) return EmptyIndex;
             return publicIndices[slotIndex];
         }
 
@@ -234,21 +239,21 @@ namespace com.osakishokai.vpm.shadowpickup
         private bool IsPublicIndexUsed(int index)
         {
             if (publicIndices == null) return false;
-            for (int i = 0; i < Capacity; i++)
+            for (int i = 0; i < slotCount; i++)
                 if (publicIndices[i] == index) return true;
             return false;
         }
 
         private bool HasLocalReservationForHand(int hand)
         {
-            for (int i = 0; i < Capacity; i++)
+            for (int i = 0; i < slotCount; i++)
                 if (slots[i] != null && slots[i].IsLocallyReservedForHand(hand)) return true;
             return false;
         }
 
         private int FindFreeLocalSlot()
         {
-            for (int i = 0; i < Capacity; i++)
+            for (int i = 0; i < slotCount; i++)
             {
                 if (publicIndices[i] != EmptyIndex) continue;
                 if (slots[i] == null || !slots[i]._IsLocallyFree()) continue;
@@ -291,7 +296,7 @@ namespace com.osakishokai.vpm.shadowpickup
         /// </summary>
         public void BroadcastPickup(int slotIndex, int logicalIndex)
         {
-            if (!Ready() || slotIndex < 0 || slotIndex >= Capacity || logicalIndex < 0 || logicalIndex >= instances._InstanceCount()) return;
+            if (!Ready() || slotIndex < 0 || slotIndex >= slotCount || logicalIndex < 0 || logicalIndex >= instances._InstanceCount()) return;
             if (logicalIndex >= MaxLogicalInstances) return;
             VRCPlayerApi local = Networking.LocalPlayer;
             if (!Utilities.IsValid(local) || local.playerId < 0 || local.playerId > PlayerMask) return;
@@ -303,7 +308,7 @@ namespace com.osakishokai.vpm.shadowpickup
 
         private int PackPickup(int slotIndex, int logicalIndex, int playerId)
         {
-            return (slotIndex & 7) |
+            return (slotIndex & SlotMask) |
                    ((logicalIndex & IndexMask) << SlotBits) |
                    ((playerId & PlayerMask) << (SlotBits + IndexBits));
         }
@@ -313,10 +318,10 @@ namespace com.osakishokai.vpm.shadowpickup
         {
             if (!Ready()) return;
 
-            int slotIndex = packed & 7;
+            int slotIndex = packed & SlotMask;
             int logicalIndex = (packed >> SlotBits) & IndexMask;
             int claimant = (packed >> (SlotBits + IndexBits)) & PlayerMask;
-            if (slotIndex < 0 || slotIndex >= Capacity || logicalIndex < 0 || logicalIndex >= instances._InstanceCount() || logicalIndex >= MaxLogicalInstances) return;
+            if (slotIndex < 0 || slotIndex >= slotCount || logicalIndex < 0 || logicalIndex >= instances._InstanceCount() || logicalIndex >= MaxLogicalInstances) return;
 
             VRCPlayerApi caller = NetworkCalling.CallingPlayer;
             if (!Utilities.IsValid(caller) || caller.playerId != claimant) return;
@@ -380,12 +385,12 @@ namespace com.osakishokai.vpm.shadowpickup
             // If one Shadow was independently taken through two Real slots, the
             // lower slot number wins everywhere. Losers are locally unmapped and
             // the loser owner self-returns through ordinary ObjectSync.Respawn().
-            for (int winner = 0; winner < Capacity; winner++)
+            for (int winner = 0; winner < slotCount; winner++)
             {
                 int index = publicIndices[winner];
                 if (index == EmptyIndex) continue;
 
-                for (int loser = winner + 1; loser < Capacity; loser++)
+                for (int loser = winner + 1; loser < slotCount; loser++)
                 {
                     if (publicIndices[loser] != index) continue;
                     publicIndices[loser] = EmptyIndex;
@@ -402,7 +407,7 @@ namespace com.osakishokai.vpm.shadowpickup
             if (publicIndices == null) return;
             bool changed = false;
 
-            for (int i = 0; i < Capacity; i++)
+            for (int i = 0; i < slotCount; i++)
             {
                 if (publicIndices[i] == EmptyIndex || slots[i] == null) continue;
 
@@ -449,12 +454,12 @@ namespace com.osakishokai.vpm.shadowpickup
             // Do not touch the physical slot that owns the public mapping itself, and
             // never cancel a locally-held/committed Real here. True pickup-vs-pickup
             // duplicates remain the responsibility of ResolveDuplicateLogicalIndices().
-            for (int publicSlot = 0; publicSlot < Capacity; publicSlot++)
+            for (int publicSlot = 0; publicSlot < slotCount; publicSlot++)
             {
                 int logicalIndex = publicIndices[publicSlot];
                 if (logicalIndex == EmptyIndex) continue;
 
-                for (int localSlot = 0; localSlot < Capacity; localSlot++)
+                for (int localSlot = 0; localSlot < slotCount; localSlot++)
                 {
                     if (localSlot == publicSlot || slots[localSlot] == null) continue;
                     slots[localSlot].CancelUncommittedReservationIfMatches(logicalIndex);
@@ -464,7 +469,7 @@ namespace com.osakishokai.vpm.shadowpickup
 
         private void ApplyPublicStateToSlots()
         {
-            for (int i = 0; i < Capacity; i++)
+            for (int i = 0; i < slotCount; i++)
                 if (slots[i] != null) slots[i].ApplyPublicMapping(publicIndices[i], claimantIds[i]);
         }
 
@@ -485,7 +490,7 @@ namespace com.osakishokai.vpm.shadowpickup
             int hiddenWrite = 0;
 
             // Public mappings are both unavailable for new reservations and hidden.
-            for (int i = 0; i < Capacity; i++)
+            for (int i = 0; i < slotCount; i++)
             {
                 int index = publicIndices[i];
                 if (index == EmptyIndex) continue;
@@ -500,7 +505,7 @@ namespace com.osakishokai.vpm.shadowpickup
             // the other hand / next desktop poll cannot request a second real slot for
             // the same Shadow. However, do NOT hide the DMI until ownership has actually
             // been confirmed and the Real has been moved out of the pool.
-            for (int i = 0; i < Capacity; i++)
+            for (int i = 0; i < slotCount; i++)
             {
                 if (slots[i] == null) continue;
 
@@ -536,7 +541,7 @@ namespace com.osakishokai.vpm.shadowpickup
         /// </summary>
         public void PrepareFreeSlot(int i)
         {
-            if (slots == null || i < 0 || i >= Capacity || slots[i] == null) return;
+            if (slots == null || i < 0 || i >= slotCount || slots[i] == null) return;
             ShadowPickupSlot s = slots[i];
             GameObject go = s.gameObject;
 
@@ -587,23 +592,28 @@ namespace com.osakishokai.vpm.shadowpickup
         }
 
         // ------------------------- Late join snapshot -------------------------
-        // 8 x 10-bit slot values = 80 bits. Keep each 30-bit group inside a signed
-        // int without crossing sign-bit arithmetic: slots 0-2, 3-5, 6-7.
+        // Up to 16 x 10-bit slot values, 3 per int (30 bits, clear of the sign bit) = 6 ints.
 
-        private int PackSnapshot3(int a, int b, int c)
+        private int SnapshotAt(int i)
         {
-            return (a & IndexMask) | ((b & IndexMask) << 10) | ((c & IndexMask) << 20);
+            return i < slotCount ? publicIndices[i] : EmptyIndex;
         }
 
-        private int PackSnapshot2(int a, int b)
+        private int PackSnapshot3(int first)
         {
-            return (a & IndexMask) | ((b & IndexMask) << 10);
+            return (SnapshotAt(first) & IndexMask) | ((SnapshotAt(first + 1) & IndexMask) << 10) | ((SnapshotAt(first + 2) & IndexMask) << 20);
+        }
+
+        private void UnpackSnapshot3(int first, int packed)
+        {
+            for (int k = 0; k < 3; k++)
+                if (first + k < slotCount) publicIndices[first + k] = (packed >> (10 * k)) & IndexMask;
         }
 
         private bool HasActivePublicMapping()
         {
             if (publicIndices == null) return false;
-            for (int i = 0; i < Capacity; i++) if (publicIndices[i] != EmptyIndex) return true;
+            for (int i = 0; i < slotCount; i++) if (publicIndices[i] != EmptyIndex) return true;
             return false;
         }
 
@@ -613,37 +623,28 @@ namespace com.osakishokai.vpm.shadowpickup
             SendCustomEventDelayedSeconds(nameof(_SendLateJoinSnapshot), LateJoinSnapshotDelay);
         }
 
-        // KNOWN BUG (kaizen #251): Capacity is 4 but this snapshot reads/writes publicIndices[3..7]
-        // (out of range -> the master's pool halts when a late joiner arrives while an item is held).
-        // This file is frozen (shipped in OsakiConveni 1.0.0) and no product places this pool today.
-        // To use it, fix in a new type: loop i < Capacity, 3 slots per int (see OkashiNoIe OkieSnackPool).
         public void _SendLateJoinSnapshot()
         {
             if (!Ready() || !Networking.IsMaster || !HasActivePublicMapping()) return;
-            int a = PackSnapshot3(publicIndices[0], publicIndices[1], publicIndices[2]);
-            int b = PackSnapshot3(publicIndices[3], publicIndices[4], publicIndices[5]);
-            int c = PackSnapshot2(publicIndices[6], publicIndices[7]);
-            this.SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetSnapshot), a, b, c);
+            this.SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetSnapshot),
+                PackSnapshot3(0), PackSnapshot3(3), PackSnapshot3(6), PackSnapshot3(9), PackSnapshot3(12), PackSnapshot3(15));
         }
 
-
         [NetworkCallable(maxEventsPerSecond: 10)]
-        public void NetSnapshot(int a, int b, int c)
+        public void NetSnapshot(int a, int b, int c, int d, int e, int f)
         {
             if (!Ready() || !needsInitialSnapshot) return;
             VRCPlayerApi caller = NetworkCalling.CallingPlayer;
             if (!Utilities.IsValid(caller) || !caller.isMaster) return;
 
-            publicIndices[0] = a & IndexMask;
-            publicIndices[1] = (a >> 10) & IndexMask;
-            publicIndices[2] = (a >> 20) & IndexMask;
-            publicIndices[3] = b & IndexMask;
-            publicIndices[4] = (b >> 10) & IndexMask;
-            publicIndices[5] = (b >> 20) & IndexMask;
-            publicIndices[6] = c & IndexMask;
-            publicIndices[7] = (c >> 10) & IndexMask;
+            UnpackSnapshot3(0, a);
+            UnpackSnapshot3(3, b);
+            UnpackSnapshot3(6, c);
+            UnpackSnapshot3(9, d);
+            UnpackSnapshot3(12, e);
+            UnpackSnapshot3(15, f);
 
-            for (int i = 0; i < Capacity; i++)
+            for (int i = 0; i < slotCount; i++)
             {
                 if (publicIndices[i] >= instances._InstanceCount()) publicIndices[i] = EmptyIndex;
                 // Snapshot state is already-established incumbent state. Give it
