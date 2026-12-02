@@ -206,8 +206,10 @@ namespace com.osakishokai.vpm.drinkbase.us
             }
             wake = false;
             lastRot = rot;
+            bool moved = pos != lastPos;
             lastVel = (pos - lastPos) / Mathf.Max(Time.deltaTime, 1e-3f);
             lastPos = pos;
+            if (moved && nearN > 0) ClinkStep();
             if (charging) ChargeStep();
             SolveLiquid();
             PushUpHistory();
@@ -311,9 +313,8 @@ namespace com.osakishokai.vpm.drinkbase.us
         }
 
         private const float TouchTol = 0.004f;
-        private Transform touchT, stayT;
+        private Transform touchT;
         private bool touchOn;
-        private int stayFrame = -1;
 
         private Vector3 RimPoint(Vector3 c, Vector3 axis, float rad, Vector3 s0, Vector3 sd, float sLen2)
         {
@@ -330,9 +331,37 @@ namespace com.osakishokai.vpm.drinkbase.us
             return (s0 + sd * Mathf.Clamp01(Vector3.Dot(p - s0, sd) / Mathf.Max(sLen2, 1e-9f)) - p).magnitude;
         }
 
+        // 触れている瓶は Enter/Exit で覚え、自分が動いた時だけ Update から当たりを見る(OnTriggerStay は重ねて置くと重い)
+        private Collider[] near = new Collider[8];
+        private int nearN;
+
+        private void OnTriggerEnter(Collider other)
+        {
+            if (other == null || nearN >= near.Length) return;
+            for (int i = 0; i < nearN; i++) if (near[i] == other) return;
+            DrinkBottle b = other.GetComponent<DrinkBottle>();
+            if (b == null || b == this) return;
+            near[nearN] = other; nearN++;
+        }
+
         private void OnTriggerExit(Collider other)
         {
-            if (other != null && other.transform == touchT) touchOn = false;
+            if (other == null) return;
+            if (other.transform == touchT) touchOn = false;
+            for (int i = 0; i < nearN; i++) if (near[i] == other) { RemoveNear(i); return; }
+        }
+
+        private void RemoveNear(int i) { nearN--; near[i] = near[nearN]; near[nearN] = null; }
+        private void OnDisable() { nearN = 0; touchOn = false; }
+
+        private void ClinkStep()
+        {
+            for (int i = nearN - 1; i >= 0; i--)
+            {
+                Collider c = near[i];
+                if (c == null || !c.enabled || !c.gameObject.activeInHierarchy) { RemoveNear(i); continue; }
+                Touch(c);
+            }
         }
         public Vector3 TouchBottom() { return liquid != null ? liquid.transform.position : transform.position; }
         public Vector3 TouchTop() { return liquid != null ? liquid.transform.TransformPoint(new Vector3(0f, profTop, 0f)) : transform.position; }
@@ -347,12 +376,10 @@ namespace com.osakishokai.vpm.drinkbase.us
             return RadiusAt(Mathf.Clamp(l.y, 0f, profTop)) * sc + 0.003f;
         }
 
-        private void OnTriggerStay(Collider other)
+        private void Touch(Collider other)
         {
-            if (other == null || toastClip == null || toastSource == null || noClink) return;
+            if (toastClip == null || toastSource == null || noClink) return;
             Transform ot = other.transform;
-            if (Time.frameCount == stayFrame && ot == stayT) return;
-            stayFrame = Time.frameCount; stayT = ot;
             DrinkBottle b = other.GetComponent<DrinkBottle>();
             if (b == null || b == this || b.noClink) return;
             Vector3 a0 = TouchBottom(), a1 = TouchTop(), b0 = b.TouchBottom(), b1 = b.TouchTop();
