@@ -910,6 +910,28 @@
           },
           "url": "https://github.com/osakishoukai/vpm/releases/download/drinkbase-1.0.3/com.osakishokai.vpm.drinkbase-1.0.3.zip",
           "zipSHA256": "9c45ac417fefab21e731310d463c4bb550f47bacad76a5f4e2fb47906c3f8a2e"
+        },
+        "1.0.4": {
+          "name": "com.osakishokai.vpm.drinkbase",
+          "displayName": "DrinkBase",
+          "version": "1.0.4",
+          "unity": "2022.3",
+          "description": "飲み物の土台(U#・シェーダー・エディタ拡張)",
+          "license": "MIT",
+          "author": {
+            "name": "Osaki Shoukai",
+            "url": "https://osakishoukai.github.io/"
+          },
+          "vpmDependencies": {
+            "com.vrchat.worlds": ">=3.10.6"
+          },
+          "legacyFolders": {
+            "Assets/Osaki/DrinkBase/res/Shader": "702d2e01e2dc410c9fda9d6c8b0de2c9",
+            "Assets/Osaki/DrinkBase/res/script/us": "6a66e50d7f4548fca27cf3eafa37522c",
+            "Assets/Osaki/DrinkBase/res/script/editor": "f1388831e3fb4322b175ba62bc615146"
+          },
+          "url": "https://github.com/osakishoukai/vpm/releases/download/drinkbase-1.0.4/com.osakishokai.vpm.drinkbase-1.0.4.zip",
+          "zipSHA256": "6398f1e5158ff6a423349a19d94afba7f07cc7ea9ed155db1ccf0baea718c35b"
         }
       }
     }

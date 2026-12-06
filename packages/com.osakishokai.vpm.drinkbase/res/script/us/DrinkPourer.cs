@@ -20,7 +20,13 @@ namespace com.osakishokai.vpm.drinkbase.us
 
         private int painted = -2;
 
-        private void Start() { Paint(drinkId); }
+        private void Start()
+        {
+            // 器に入る量は各自の滴の当たりで決まる。見ていない人の所でも滴を動かす
+            ParticleSystem ps = GetComponent<ParticleSystem>();
+            if (ps != null) { var m = ps.main; m.cullingMode = ParticleSystemCullingMode.AlwaysSimulate; }
+            Paint(drinkId);
+        }
 
         public void Paint(int id)
         {

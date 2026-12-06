@@ -263,7 +263,7 @@ namespace com.osakishokai.vpm.drinkbase.us
 
         private int lastPourFrame = -1, lastPourId = -1;
 
-        private int pendingId = -1;
+        private int pendingId = -1, pendingFrom = -1;
         private float brew = 1f;
         [Tooltip("甘さ: 溶けたシロップの量(器の満杯 = 1)。飲むと同じ割合で減る")]
         [HideInInspector] public float sweet;
@@ -271,10 +271,11 @@ namespace com.osakishokai.vpm.drinkbase.us
         public void ApplyModifier(int id, bool steep)
         {
             if (table == null || !table.Has(id)) return;
-            if (Volume() <= 1e-4f) { pendingId = id; brew = steep ? 0f : 1f; return; }
+            if (Volume() <= 1e-4f) { pendingId = id; pendingFrom = -1; brew = steep ? 0f : 1f; return; }
             bool same = true;
             for (int k = 0; k < nL; k++) if (idL[k] != id) same = false;
             if (same) return;
+            pendingId = -1;
             float tot = Volume();
             ClearLayers();
             Push(id, tot);
@@ -297,10 +298,12 @@ namespace com.osakishokai.vpm.drinkbase.us
             if (h < 0f) h = table.HotOf(id) ? 1f : 0f;
 
             if (IceAmount() > 0.01f) h = 0f;
-            if (pendingId >= 0 && Volume() <= 1e-4f) { id = pendingId; topOnly = false; pendingId = -1; }
+            if (drinkRenderer != null && drinkRenderer.transform.up.y < 0.45f) return;
+            // 先に入れた粉: 空の器に注ぎ始めた液は、同じ液を注ぎ足す間も全部その飲み物になる。飲み干したら終わり
+            if (pendingId >= 0 && Volume() <= 1e-4f) { if (pendingFrom >= 0) pendingId = -1; else pendingFrom = id; }
+            if (pendingId >= 0 && id == pendingFrom && (Volume() <= 1e-4f || TopId() == pendingId)) { id = pendingId; topOnly = false; }
             if (Time.frameCount == lastPourFrame && id == lastPourId) return;
             lastPourFrame = Time.frameCount; lastPourId = id;
-            if (drinkRenderer != null && drinkRenderer.transform.up.y < 0.45f) return;
             float v = Volume();
 
             float cap = table.FoamOf(id) ? RimVolume() : 1f;
