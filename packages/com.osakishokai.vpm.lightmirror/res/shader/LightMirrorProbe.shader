@@ -11,6 +11,8 @@ Shader "Osaki/VPM/LightMirror/Probe"
         Tags { "RenderType"="TransparentCutout" "Queue"="AlphaTest" }
         Pass
         {
+            // ForwardBase でないと unity_SpecCube0 にその場の反射プローブが渡らない(空の既定値になる)
+            Tags { "LightMode"="ForwardBase" }
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
