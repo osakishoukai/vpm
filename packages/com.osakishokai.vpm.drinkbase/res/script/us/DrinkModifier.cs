@@ -192,6 +192,9 @@ namespace com.osakishokai.vpm.drinkbase.us
             if (steepSeconds > 0f) v.Steep(Time.deltaTime / steepSeconds);
         }
 
+        /// <summary>定常状態に戻す(全員の手元で呼ばれる。vpm.reset から)</summary>
+        public void _ToRest() { Net_Respawn(); }
+
         public void Net_Respawn()
         {
             if (pickup != null && pickup.IsHeld) pickup.Drop();

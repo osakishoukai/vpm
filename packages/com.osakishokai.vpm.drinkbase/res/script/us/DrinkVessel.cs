@@ -1001,6 +1001,9 @@ namespace com.osakishokai.vpm.drinkbase.us
             SendCustomNetworkEvent(NetworkEventTarget.All, nameof(Net_Reset));
         }
 
+        /// <summary>定常状態に戻す(全員の手元で呼ばれる。vpm.reset から)</summary>
+        public void _ToRest() { Net_Reset(); }
+
         public void Net_Reset()
         {
             sipLeft = 0f;

@@ -10,6 +10,7 @@ namespace com.osakishokai.vpm.drinkbase.us
     {
         public Camera cam;
 
-        void Start() { if (cam != null) cam.depthTextureMode = cam.depthTextureMode | DepthTextureMode.Depth; }
+        // 足し算(|)にしない。U# は enum の | を真偽値で返し、VRChat で落ちる
+        void Start() { if (cam != null) cam.depthTextureMode = DepthTextureMode.Depth; }
     }
 }
