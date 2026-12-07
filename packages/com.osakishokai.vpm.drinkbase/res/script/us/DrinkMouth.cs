@@ -9,6 +9,15 @@ namespace com.osakishokai.vpm.drinkbase.us
     {
         public DrinkVessel vessel;
 
+        // 注ぐ滴(粒の衝突)はトリガーをすり抜け、ひしゃく等は層 17 の口だけを探す。口の作りが違っていても注げるようにそろえる
+        private void Start()
+        {
+            gameObject.layer = 17;
+            Collider[] cols = GetComponents<Collider>();
+            for (int i = 0; i < cols.Length; i++)
+                if (cols[i] != null) cols[i].isTrigger = false;
+        }
+
         private void OnParticleCollision(GameObject other)
         {
             if (vessel == null || other == null) return;
