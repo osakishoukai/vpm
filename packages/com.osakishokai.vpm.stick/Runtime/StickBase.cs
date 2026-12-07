@@ -21,6 +21,9 @@ namespace com.osakishokai.vpm.stick
         [Tooltip("面のこの深さ(m)までめり込んで放した物もくっつく")]
         public float below = 0.08f;
 
+        [Tooltip("呼ばれた時だけ(StickTo._Grab)くっつく。トング・箸の先。手で放した物は付かない")]
+        public bool onCall;
+
         [HideInInspector] public int index = -1;
     }
 }

@@ -5,6 +5,8 @@ using VRC.SDKBase;
 
 namespace com.osakishokai.vpm.stick
 {
+    // ワゴンなど、他の U# が PostLateUpdate で動かす台の後に動かす
+    [DefaultExecutionOrder(10000)]
     [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
     public class StickHub : UdonSharpBehaviour
     {
@@ -15,6 +17,7 @@ namespace com.osakishokai.vpm.stick
 
         public AudioSource[] speakers;
         public AudioClip koto;
+        public AudioClip boyon;
 
         [System.NonSerialized] public Vector3 foundPos;
         [System.NonSerialized] public Quaternion foundRot;
@@ -33,6 +36,30 @@ namespace com.osakishokai.vpm.stick
         {
             Init();
             for (int i = 0; i < items.Length; i++) if (items[i] != null) items[i]._Init();
+            SendCustomEventDelayedSeconds(nameof(_TidyTick), 5f);
+        }
+
+        /// <summary>物 item と、その上に載っている物を全部、元の場所へ戻す</summary>
+        public void _TidyTree(int item)
+        {
+            int[] list = new int[count + 1];
+            int n = 0;
+            for (int k = 0; k < count; k++)
+            {
+                int b = items[riders[k]].riding;
+                if (b >= 0 && riders[k] != item && _Loops(item, b)) { list[n] = riders[k]; n++; }
+            }
+            list[n] = item;
+            for (int k = 0; k <= n; k++) items[list[k]]._Respawn();
+        }
+
+        public void _TidyTick()
+        {
+            SendCustomEventDelayedSeconds(nameof(_TidyTick), 5f);
+            for (int i = 0; i < items.Length; i++)
+            {
+                if (items[i] != null && items[i].floatSeconds > 0f) items[i]._Tidy();
+            }
         }
 
         private void Init()
@@ -71,7 +98,7 @@ namespace com.osakishokai.vpm.stick
             for (int i = 0; i < bases.Length; i++)
             {
                 StickBase b = bases[i];
-                if (b == null || b.aikotoba != word || !b.gameObject.activeInHierarchy || _Loops(item.index, i)) continue;
+                if (b == null || b.onCall || b.aikotoba != word || !b.gameObject.activeInHierarchy || _Loops(item.index, i)) continue;
                 if (fix && _Taken(i, item.index)) continue;
                 Transform bt = b.transform;
                 Quaternion inv = Quaternion.Inverse(bt.rotation);
@@ -132,7 +159,7 @@ namespace com.osakishokai.vpm.stick
             else if (!ride && on[i])
                 for (int k = 0; k < count; k++) if (riders[k] == i) { count--; riders[k] = riders[count]; break; }
             on[i] = ride;
-            if (ride) { ownedSince[i] = Time.time; Put(i); }
+            if (ride) { ownedSince[i] = Time.time; if (items[i].riding >= 0) Put(i); }
         }
 
         private void Put(int i)
@@ -158,6 +185,7 @@ namespace com.osakishokai.vpm.stick
                     int low = i;
                     for (int d = 0; d < 16; d++)
                     {
+                        if (items[low].riding < 0) break;   // 人の手が親
                         int c = baseItem[items[low].riding];
                         if (c < 0 || !on[c] || doneAt[c] == tick) break;
                         low = c;
@@ -172,9 +200,11 @@ namespace com.osakishokai.vpm.stick
         private void Step(int i)
         {
             StickTo it = items[i];
-            if (it == null || it._IsHeld()) return;
+            if (it == null) return;
+            if (it.riding <= -100) { it._FollowHand(); return; }
+            if (it._IsHeld()) return;
             // 持ち主の手元で、自分が置いた所から 5cm 以上動いていたら、他の仕掛け(Respawn 等)が動かした。持ち主になって 1 秒は見ない(同期の遅れと区別する)
-            if (!Networking.IsOwner(it.gameObject)) ownedSince[i] = Time.time;
+            if (!it._Mine()) ownedSince[i] = Time.time;
             else if (Time.time - ownedSince[i] > 1f && (it.transform.position - lastPut[i]).sqrMagnitude > 0.0025f)
             {
                 it._Moved();

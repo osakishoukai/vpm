@@ -34,6 +34,7 @@ namespace com.osakishokai.vpm.stick.editor
             hub.items = items.ToArray();
             hub.baseItem = bases.Select(b => items.IndexOf(b.GetComponentInParent<StickTo>(true))).ToArray();
             hub.koto = AssetDatabase.LoadAssetAtPath<AudioClip>("Packages/com.osakishokai.vpm.stick/Runtime/Koto.wav");
+            hub.boyon = AssetDatabase.LoadAssetAtPath<AudioClip>("Packages/com.osakishokai.vpm.stick/Runtime/Boyon.wav");
             hub.speakers = Enumerable.Range(0, 4).Select(k => Speaker(go.transform)).ToArray();
             for (int i = 0; i < bases.Count; i++)
             {
@@ -46,6 +47,9 @@ namespace com.osakishokai.vpm.stick.editor
                 items[i].index = i;
                 items[i].hub = hub;
                 FitItem(items[i]);
+                // 投げられる物のオートホールドは旧仕様(VR では off、デスクトップでは on。ぱん)。version 1.0 の時だけ使える
+                var pu = items[i].GetComponent<VRCPickup>();
+                if (pu != null && items[i].toss && pu.AutoHold != VRC.SDKBase.VRC_Pickup.AutoHoldMode.No) OldAutoHold(pu);
                 UdonSharpEditorUtility.CopyProxyToUdon(items[i]);
             }
             UdonSharpEditorUtility.CopyProxyToUdon(hub);
@@ -57,6 +61,14 @@ namespace com.osakishokai.vpm.stick.editor
                 for (int k = 0; k < it.how.Length; k++)
                     if (it.how[k] != StickHow.Gravity && (it.aikotoba == null || k >= it.aikotoba.Length || !words.Contains(it.aikotoba[k])))
                         Debug.LogWarning("[STICK-BUILD] " + it.name + " の合言葉「" + (it.aikotoba != null && k < it.aikotoba.Length ? it.aikotoba[k] : "") + "」を名乗る StickBase が無い", it);
+        }
+
+        static void OldAutoHold(VRCPickup pu)
+        {
+            var f = typeof(VRCPickup).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).FirstOrDefault(x => x.FieldType.IsEnum && System.Enum.GetNames(x.FieldType).Contains("Version_1_0"));
+            if (f == null) return;
+            f.SetValue(pu, System.Enum.Parse(f.FieldType, "Version_1_0"));
+            pu.AutoHold = VRC.SDKBase.VRC_Pickup.AutoHoldMode.Sometimes;
         }
 
         static AudioSource Speaker(Transform parent)
