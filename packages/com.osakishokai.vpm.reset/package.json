@@ -1,7 +1,7 @@
 {
   "name": "com.osakishokai.vpm.reset",
   "displayName": "Osaki Reset",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "unity": "2022.3",
   "description": "置くだけで大崎商会の仕掛けを全部、定常状態に戻すボタン(U#)",
   "license": "MIT",
@@ -13,5 +13,5 @@
     "com.vrchat.worlds": ">=3.10.6",
     "com.osakishokai.vpm.build": "^1.0.0"
   },
-  "url": "https://github.com/osakishoukai/vpm/releases/download/reset-1.0.0/com.osakishokai.vpm.reset-1.0.0.zip"
+  "url": "https://github.com/osakishoukai/vpm/releases/download/reset-1.0.1/com.osakishokai.vpm.reset-1.0.1.zip"
 }
