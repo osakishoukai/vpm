@@ -1,0 +1,21 @@
+{
+    "name": "com.osakishokai.vpm.foodtool",
+    "rootNamespace": "",
+    "references": [
+        "UdonSharp.Runtime",
+        "com.osakishokai.vpm.stick",
+        "com.osakishokai.vpm.audiopool",
+        "VRC.SDK3.Components",
+        "VRC.Udon",
+        "VRC.Udon.Serialization.OdinSerializer"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
