@@ -47,6 +47,7 @@ namespace com.osakishokai.vpm.stick.editor
                 items[i].index = i;
                 items[i].hub = hub;
                 FitItem(items[i]);
+                if (items[i].wear) items[i].toss = false;   // Use で使う物
                 // 投げられる物のオートホールドは旧仕様(VR では off、デスクトップでは on。ぱん)。version 1.0 の時だけ使える
                 var pu = items[i].GetComponent<VRCPickup>();
                 if (pu != null && items[i].toss && pu.AutoHold != VRC.SDKBase.VRC_Pickup.AutoHoldMode.No) OldAutoHold(pu);
@@ -59,7 +60,7 @@ namespace com.osakishokai.vpm.stick.editor
             var words = new HashSet<string>(bases.Select(b => b.aikotoba));
             foreach (var it in items)
                 for (int k = 0; k < it.how.Length; k++)
-                    if (it.how[k] != StickHow.Gravity && (it.aikotoba == null || k >= it.aikotoba.Length || !words.Contains(it.aikotoba[k])))
+                    if (it.how[k] != StickHow.Gravity && it.how[k] != StickHow.Follow && (it.aikotoba == null || k >= it.aikotoba.Length || !words.Contains(it.aikotoba[k])))
                         Debug.LogWarning("[STICK-BUILD] " + it.name + " の合言葉「" + (it.aikotoba != null && k < it.aikotoba.Length ? it.aikotoba[k] : "") + "」を名乗る StickBase が無い", it);
         }
 

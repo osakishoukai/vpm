@@ -62,6 +62,21 @@ namespace com.osakishokai.vpm.stick
             }
         }
 
+        // リスポーンした人の体に着いている物を外す(本人の手元で。手に持った物・付いて来るお盆はそのまま)
+        public override void OnPlayerRespawn(VRCPlayerApi player)
+        {
+            if (!Utilities.IsValid(player) || !player.isLocal) return;
+            for (int i = 0; i < items.Length; i++) if (items[i] != null && items[i]._WornBy(player.playerId)) _TidyTree(i);
+        }
+
+        // デスクトップの G: 自分に付いて来ている物を下ろす(持っている物の G は VRChat が放す)
+        private void PutKey()
+        {
+            VRCPlayerApi me = Networking.LocalPlayer;
+            if (me == null || me.IsUserInVR()) return;
+            for (int i = 0; i < items.Length; i++) if (items[i] != null && items[i]._Follows(me.playerId)) items[i]._PutDown();
+        }
+
         private void Init()
         {
             if (inited) return;
@@ -174,6 +189,7 @@ namespace com.osakishokai.vpm.stick
         public override void PostLateUpdate()
         {
             if (count == 0) return;
+            if (Input.GetKeyDown(KeyCode.G)) PutKey();
             tick++;
             for (int k = count - 1; k >= 0; k--)
             {

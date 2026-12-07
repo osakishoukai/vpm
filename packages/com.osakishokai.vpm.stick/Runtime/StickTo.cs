@@ -3,9 +3,12 @@
 //   Normal  法線方向に吸着: 放した所の真下(相手の面の法線)へ下ろす。面の上のどこに載るかは放した所のまま(縁から出る分だけ内へ)
 //   Gravity 重力方向に吸着: 真下の机・床へ下ろす(合言葉なし。Default・Environment・層17 の当たり)。お盆はこれ
 //   Keep    相対位置を維持: 放した時の、相手から見た位置・向きをそのまま保つ(弁当のおかず・皿の料理)
+//   Follow  放した人に付いて来る: 放した時の相対位置のまま、少し遅れてふんわり(合言葉なし。Gravity の後に書く)。デスクトップの人は G で真下へ下ろす
 //   Fixed   固定座標: 相手の真ん中に決まった形で載る(カップ→ソーサー用。お盆・弁当箱には使わない)。相手 1 つに 1 個まで
-// 例: カップ = Fixed「ソーサー」→ Normal「お盆」→ Gravity / ソーサー・皿・コップ = Normal「お盆」→ Gravity(既定) / お盆 = Gravity
+// 例: カップ = Fixed「ソーサー」→ Normal「お盆」→ Gravity / ソーサー・皿・コップ = Normal「お盆」→ Gravity(既定) / お盆 = Gravity(手を離しても付いて来るお盆は Gravity → Follow)
 //     パン = Normal「お盆」+ Keep「トング」(トングでつまめる。机には吸着しない) / おかず・料理 = Keep「弁当箱」「皿」
+// 身に着ける物(wear): 持って Use で、45cm 以内の一番近い人の骨(頭・左右の手・胸。自分でも他の人でも)に、その時の相対位置のまま付く。
+//   外すのは、誰かが掴む・着けられた人がリスポーンする・抜ける(元の場所へ戻る)。Follow と wear は VRCObjectSync の無い物だけ
 // 宙に浮いたままの物は floatSeconds で片付き、投げ捨てた物も片付く(どちらも載っている物ごと)。
 // くっつくと「コトッ」と鳴る(全員に、その場所から)。
 // VRCObjectSync は要らない(ぱん「くっつくコンポーネントあるならvrcobjectsyncいらないでしょ」)。親(無し・StickBase・人の手)と、親から見た位置・向きを、
@@ -21,12 +24,12 @@ using VRC.Udon.Common.Interfaces;
 
 namespace com.osakishokai.vpm.stick
 {
-    public enum StickHow { Normal, Gravity, Keep, Fixed }
+    public enum StickHow { Normal, Gravity, Keep, Fixed, Follow }
 
     [UdonBehaviourSyncMode(BehaviourSyncMode.Any)]
     public class StickTo : UdonSharpBehaviour
     {
-        [Tooltip("くっつき方。上から順に試す。Normal=法線方向に吸着 / Gravity=重力方向に吸着(お盆→机) / Keep=相対位置を維持 / Fixed=固定座標(カップ→ソーサー)")]
+        [Tooltip("くっつき方。上から順に試す。Normal=法線方向に吸着 / Gravity=重力方向に吸着(お盆→机) / Keep=相対位置を維持 / Fixed=固定座標(カップ→ソーサー) / Follow=放した人に付いて来る")]
         public StickHow[] how = new StickHow[] { StickHow.Normal, StickHow.Gravity };
         [Tooltip("くっつかれる物(StickBase)の合言葉。how と同じ順。Gravity の所は空でよい")]
         public string[] aikotoba = new string[] { "お盆", "" };
@@ -47,6 +50,10 @@ namespace com.osakishokai.vpm.stick
         public bool toss = true;
         [Tooltip("投げた時の音。空なら「ボヨヨン」")]
         public AudioClip tossSound;
+        [Tooltip("身に着ける物。持って Use で近くの人の骨に付く(投げ捨ては無し・オートホールドは Yes のまま)")]
+        public bool wear;
+        [Tooltip("Follow: 追いつく速さ(0 = ぴったり)")]
+        public float followSpeed = 6f;
         [Tooltip("片付いた時に _OnTidy を呼ぶ U#(器の中身を空に戻すなど)。空でよい")]
         public UdonSharpBehaviour[] onTidy;
         [Tooltip("最初から載っている相手(レンゲの載ったお盆など)。空でよい")]
@@ -61,6 +68,9 @@ namespace com.osakishokai.vpm.stick
         [System.NonSerialized] public int riding = -1;
         [System.NonSerialized] public Vector3 ridePos;
         [System.NonSerialized] public Quaternion rideRot = Quaternion.identity;
+
+        /// <summary>手でもトングでも取れない(FoodCook の、まだ液の卵など)。_Lock で変える</summary>
+        [System.NonSerialized] public bool locked;
 
         public const int Gone = -2, Desk = -3, Fly = -4;
 
@@ -97,7 +107,7 @@ namespace com.osakishokai.vpm.stick
         }
 
         /// <summary>誰かが手に持っているか</summary>
-        public bool _IsHeld() { return riding <= -100 || (pickup != null && pickup.IsHeld); }
+        public bool _IsHeld() { return (riding <= -100 && Side() < Follower) || (pickup != null && pickup.IsHeld); }
 
         /// <summary>この人の手にあるか</summary>
         public bool _HeldHere() { return pickup != null && pickup.IsHeld && pickup.currentPlayer != null && pickup.currentPlayer.isLocal; }
@@ -140,7 +150,59 @@ namespace com.osakishokai.vpm.stick
             SendCustomEventDelayedSeconds(nameof(_HoldTick), 0.2f);
         }
 
-        // ---- 人を親にする(VRCObjectSync の無い物)。playerId と 16 通りの場所。4 より上は後の版(身に着ける・ふんわり)のために空けてある。0=左手 1=右手 2=体(骨の無いアバター) 3=頭(デスクトップ。持った物は手でなく視線に付く)
+        // ---- 人を親にする(VRCObjectSync の無い物)。playerId と 16 通りの場所。4=付いて来る 5〜8=身に着けた(頭・左手・右手・胸)。0=左手 1=右手 2=体(骨の無いアバター) 3=頭(デスクトップ。持った物は手でなく視線に付く)
+        private const int Follower = 4, Worn = 5;
+        private int Side() { return (-riding - 100) % 16; }
+        private HumanBodyBones WornBone(int side) { return side == 5 ? HumanBodyBones.Head : side == 6 ? HumanBodyBones.LeftHand : side == 7 ? HumanBodyBones.RightHand : HumanBodyBones.Chest; }
+
+        /// <summary>その人が身に着けているか</summary>
+        public bool _WornBy(int playerId) { return riding <= -100 && Side() >= Worn && (-riding - 100) / 16 == playerId; }
+        /// <summary>その人に付いて来ているか</summary>
+        public bool _Follows(int playerId) { return riding <= -100 && Side() == Follower && (-riding - 100) / 16 == playerId; }
+
+        public override void OnPickupUseDown() { if (wear) _Wear(); }
+
+        /// <summary>身に着ける: 近くの全員の骨から、45cm 以内で一番近い物へ(持っている手は除く)。持っている人の手元で呼ぶ</summary>
+        public void _Wear()
+        {
+            _Init();
+            VRCPlayerApi me = Networking.LocalPlayer;
+            if (hub == null || objectSync != null || me == null) return;
+            VRCPlayerApi[] all = VRCPlayerApi.GetPlayers(new VRCPlayerApi[VRCPlayerApi.GetPlayerCount()]);
+            Vector3 at = transform.position + transform.rotation * boxCenter;
+            int hand = !_HeldHere() ? -1 : pickup.currentHand == VRC_Pickup.PickupHand.Left ? 6 : 7;
+            float best = 0.45f;
+            int code = 0;
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (!Utilities.IsValid(all[i])) continue;
+                for (int s = Worn; s <= 8; s++)
+                {
+                    if (all[i].isLocal && s == hand) continue;
+                    Vector3 b = all[i].GetBonePosition(WornBone(s));
+                    float d = Vector3.Distance(b, at);
+                    if (b == Vector3.zero || d >= best) continue;
+                    best = d; code = HandCode(all[i].playerId, s);
+                }
+            }
+            if (code == 0) return;
+            _Hand(code);
+            Quaternion inv = Quaternion.Inverse(handRot);
+            Vector3 p = inv * (transform.position - handPos);
+            Quaternion r = inv * transform.rotation;
+            if (_HeldHere()) { quiet = true; pickup.Drop(); }
+            Act();
+            _Send(code, p, r);
+            Koto();
+        }
+
+        /// <summary>Follow で付いて来ている物を、真下の机・床へ下ろす(デスクトップの G。hub が呼ぶ)</summary>
+        public void _PutDown()
+        {
+            Act();
+            if (_Fall(1.5f)) Landed();
+        }
+
         private int HandCode(int playerId, int side) { return -(100 + playerId * 16 + side); }
 
         /// <summary>手の親の位置・向きを handPos・handRot へ。その人がいなければ false</summary>
@@ -152,13 +214,18 @@ namespace com.osakishokai.vpm.stick
             VRCPlayerApi p = VRCPlayerApi.GetPlayerById(k / 16);
             if (!Utilities.IsValid(p)) return false;
             int side = k % 16;
+            if (side == Follower)
+            {
+                handPos = p.GetPosition(); handRot = Quaternion.Euler(0f, p.GetRotation().eulerAngles.y, 0f);
+                return true;
+            }
             if (side != 2)
             {
-                HumanBodyBones b = side == 0 ? HumanBodyBones.LeftHand : side == 1 ? HumanBodyBones.RightHand : HumanBodyBones.Head;
+                HumanBodyBones b = side >= Worn ? WornBone(side) : side == 0 ? HumanBodyBones.LeftHand : side == 1 ? HumanBodyBones.RightHand : HumanBodyBones.Head;
                 handPos = p.GetBonePosition(b);
                 handRot = p.GetBoneRotation(b);
                 if (handPos != Vector3.zero) return true;
-                VRCPlayerApi.TrackingData d = p.GetTrackingData(side == 0 ? VRCPlayerApi.TrackingDataType.LeftHand : side == 1 ? VRCPlayerApi.TrackingDataType.RightHand : VRCPlayerApi.TrackingDataType.Head);
+                VRCPlayerApi.TrackingData d = p.GetTrackingData(side == 0 || side == 6 ? VRCPlayerApi.TrackingDataType.LeftHand : side == 1 || side == 7 ? VRCPlayerApi.TrackingDataType.RightHand : VRCPlayerApi.TrackingDataType.Head);
                 handPos = d.position; handRot = d.rotation;
                 return true;
             }
@@ -215,16 +282,18 @@ namespace com.osakishokai.vpm.stick
             {
                 if (how[i] == StickHow.Gravity)
                 {
-                    if (!_Fall()) continue;
-                    if (landed >= 0)
-                    {
-                        // 動く台(ワゴン)に下りた: 下りた所のまま付いて行く
-                        Transform t = hub.bases[landed].transform;
-                        Quaternion inv = Quaternion.Inverse(t.rotation);
-                        _Send(landed, inv * (transform.position - t.position), inv * transform.rotation);
-                    }
-                    else _Send(Desk, transform.position, transform.rotation);
-                    Koto();
+                    if (!_Fall(reach)) continue;
+                    Landed();
+                    return;
+                }
+                if (how[i] == StickHow.Follow)
+                {
+                    VRCPlayerApi me = Networking.LocalPlayer;
+                    if (orphan || objectSync != null || me == null) continue;
+                    int code = HandCode(me.playerId, Follower);
+                    _Hand(code);
+                    Quaternion up = _Upright(transform.rotation, Vector3.up), hi = Quaternion.Inverse(handRot);
+                    _Send(code, hi * (transform.position + transform.rotation * boxCenter - up * boxCenter - handPos), hi * up);
                     return;
                 }
                 string word = aikotoba != null && i < aikotoba.Length ? aikotoba[i] : "";
@@ -237,6 +306,48 @@ namespace com.osakishokai.vpm.stick
             }
             // どこにも届かない: 放した所のまま(トングから放した時は先から離す)
             if (objectSync == null || riding != -1) _Send(-1, transform.position, transform.rotation);
+        }
+
+        private void Landed()
+        {
+            if (landed >= 0)
+            {
+                // 動く台(ワゴン)に下りた: 下りた所のまま付いて行く
+                Transform t = hub.bases[landed].transform;
+                Quaternion inv = Quaternion.Inverse(t.rotation);
+                _Send(landed, inv * (transform.position - t.position), inv * transform.rotation);
+            }
+            else _Send(Desk, transform.position, transform.rotation);
+            Koto();
+        }
+
+        /// <summary>今ここで放したら、くっつく相手(机も)があるか。動かさない</summary>
+        public bool _Reaches()
+        {
+            _Init();
+            if (hub == null) return false;
+            for (int i = 0; i < how.Length; i++)
+            {
+                if (how[i] == StickHow.Follow) continue;
+                if (how[i] == StickHow.Gravity)
+                {
+                    Vector3 p = transform.position;
+                    Quaternion r = transform.rotation;
+                    bool ok = _Fall(reach);
+                    transform.SetPositionAndRotation(p, r);
+                    if (ok) return true;
+                }
+                else if (aikotoba != null && i < aikotoba.Length && !string.IsNullOrEmpty(aikotoba[i]) && hub._Find(this, aikotoba[i], how[i]) >= 0) return true;
+            }
+            return false;
+        }
+
+        /// <summary>手でもトングでも取れなくする・戻す(各自の手元で呼ぶ)</summary>
+        public void _Lock(bool on)
+        {
+            _Init();
+            locked = on;
+            if (pickup != null && riding != Gone) pickup.pickupable = !on;
         }
 
         /// <summary>その位置・向きへ動かして、置いてある事にする(片付け・料理の仕掛けから。1 人の手元で呼ぶ)</summary>
@@ -404,13 +515,15 @@ namespace com.osakishokai.vpm.stick
             return !string.IsNullOrEmpty(word) && aikotoba != null && System.Array.IndexOf(aikotoba, word) >= 0;
         }
 
-        /// <summary>外からの「くっつけ」: 合言葉の合う相手(StickBase の番号 b。トング・箸の先)へ、今の相対位置のまま付く。誰の手元からでも呼べる</summary>
+        /// <summary>外からの「くっつけ」: 合言葉の合う相手(StickBase の番号 b。トング・箸の先)へ、今の向きのまま付く。離れていれば、物の一番近い所が相手の点に来るまで寄せる。誰の手元からでも呼べる</summary>
         public void _Grab(int b)
         {
             if (hub == null || b < 0 || b >= hub.bases.Length || !_Knows(hub.bases[b].aikotoba)) return;
             Transform t = hub.bases[b].transform;
             Quaternion inv = Quaternion.Inverse(t.rotation);
-            Vector3 p = inv * (transform.position - t.position);
+            Vector3 l = Quaternion.Inverse(transform.rotation) * (t.position - transform.position) - boxCenter;
+            Vector3 gap = l - new Vector3(Mathf.Clamp(l.x, -boxHalf.x, boxHalf.x), Mathf.Clamp(l.y, -boxHalf.y, boxHalf.y), Mathf.Clamp(l.z, -boxHalf.z, boxHalf.z));
+            Vector3 p = inv * (transform.position + transform.rotation * gap - t.position);
             Quaternion r = inv * transform.rotation;
             if (objectSync == null) Act();
             if (_Mine()) RequestGrab(b, p, r);
@@ -421,7 +534,7 @@ namespace com.osakishokai.vpm.stick
         public void RequestGrab(int b, Vector3 p, Quaternion r)
         {
             _Init();
-            if (_Mine() && !_IsHeld() && b >= 0 && riding != Gone) _Send(b, p, r);
+            if (_Mine() && !_IsHeld() && b >= 0 && riding != Gone && !locked) _Send(b, p, r);
         }
 
         /// <summary>トング・箸の先 b から放す。手で放した時と同じ順でくっつく先を探す。誰の手元からでも呼べる</summary>
@@ -459,14 +572,15 @@ namespace com.osakishokai.vpm.stick
         }
 
         private int landed;
-        private bool _Fall()
+        private bool orphan;
+        // 重心(見た目の箱の真ん中)の 5cm 上から真下へ(ぱん「シンプルに重心からでいい」)。届く深さは立てた姿の底から
+        private bool _Fall(float deep)
         {
             landed = -1;
             Quaternion r = _Upright(transform.rotation, Vector3.up);
             Vector3 center = transform.position + transform.rotation * boxCenter;
-            float foot = transform.position.y + _Lowest(transform.rotation, Vector3.up);
-            Vector3 from = new Vector3(center.x, foot + 0.05f, center.z);
-            float left = reach + 0.05f;
+            Vector3 from = center + Vector3.up * 0.05f;
+            float left = 0.05f + (r * boxCenter).y - _Lowest(r, Vector3.up) + deep;
             RaycastHit hit;
             // 自分の子の当たり(盆の上の床など)は飛ばして、その下を探す
             for (int i = 0; ; i++)
@@ -536,7 +650,7 @@ namespace com.osakishokai.vpm.stick
             else if (old == Gone)
             {
                 transform.localScale = scale0;
-                if (pickup != null) pickup.pickupable = true;
+                if (pickup != null) pickup.pickupable = !locked;
             }
             hub._SetRide(index, b >= 0 || b <= -100);
             if (b < 0 && b > -100 && objectSync == null && !_HeldHere()) transform.SetPositionAndRotation(p, r);
@@ -549,9 +663,20 @@ namespace com.osakishokai.vpm.stick
             if (_HeldHere()) return;
             if (!_Hand(riding))
             {
-                // 持ったまま抜けた: その場に残す
+                // 持ったまま抜けた: その場に残す。身に着けた物・付いて来る物は元の場所へ
+                bool body = Side() >= Follower;
                 Apply(-1, transform.position, transform.rotation);
-                if (_Mine()) _Place();
+                if (!_Mine()) return;
+                if (body) { hub._TidyTree(index); return; }
+                orphan = true;
+                _Place();
+                orphan = false;
+                return;
+            }
+            if (Side() == Follower)
+            {
+                float f = followSpeed <= 0f ? 1f : 1f - Mathf.Exp(-followSpeed * Time.deltaTime);
+                transform.SetPositionAndRotation(Vector3.Lerp(transform.position, handPos + handRot * ridePos, f), Quaternion.Slerp(transform.rotation, handRot * rideRot, f));
                 return;
             }
             float k = 1f - Mathf.Exp(-12f * Time.deltaTime);
