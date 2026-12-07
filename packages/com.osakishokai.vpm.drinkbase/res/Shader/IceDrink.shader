@@ -21,7 +21,7 @@ Shader "Osaki/VPM/DrinkBase/Drink"
         _EnvLight ("照明の強さ", Range(0, 2)) = 1
         _SceneLight ("ワールドの明るさに合わせる", Range(0, 1)) = 0.5
         _IceEmit ("氷のエミッション", Range(0, 1)) = 0
-        [Enum(Core, 0, White, 1, Amber, 2)] _IceLook ("氷の見た目 (Core=白い芯 / White=全体が白 / Amber=琥珀+面の模様)", Float) = 0
+        [Enum(Core, 0, White, 1, Amber, 2)] _IceLook ("氷の見た目 (Core=白い芯 / White=全体が白 / Amber=琥珀+面の模様)", Float) = 2
         _IceFaceTex ("氷の面の模様 (Amber の時。2x2 のアトラス。白=曇り)", 2D) = "black" {}
         _GlassStrength ("ガラスの映り込み", Range(0, 2)) = 1
         _BaseY ("厚い底の下面の高さ (液の空間。0=厚底なし)", Float) = 0
@@ -42,7 +42,7 @@ Shader "Osaki/VPM/DrinkBase/Drink"
         [Header(Bubbles)]
         _WallBubbles ("壁の泡", Range(0, 1)) = 0.25
         _SpaceBubbles ("空間の泡", Range(0, 1)) = 0.1
-        _IceBubbles ("氷に張り付いた泡", Range(0, 1)) = 0.6
+        _IceBubbles ("氷に張り付いた泡", Range(0, 1)) = 1
         _Rise ("泡の上昇速度", Range(0, 1)) = 0.24
         [HideInInspector] _Radius ("液体の半径", Float) = 0.93
         [HideInInspector] _Bottom ("底の高さ", Float) = 0.25
