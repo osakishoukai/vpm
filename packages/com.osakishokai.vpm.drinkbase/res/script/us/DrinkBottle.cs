@@ -79,6 +79,14 @@ namespace com.osakishokai.vpm.drinkbase.us
         [Tooltip("この角度で一番速く注ぐ")]
         public float fullAngle = 150f;
 
+        [Header("揺れ")]
+        [Tooltip("水面の揺れの速さ(rad/s)")]
+        public float sloshOmega = 16f;
+        [Tooltip("水面の揺れの減衰(0=減らない 1=臨界)")]
+        public float sloshDamping = 0.12f;
+        private Vector3 sVel, sAcc, tilt, tiltV;
+        private bool sloshing;
+
         private float flow;
         private bool emitting;
         private ParticleSystemRenderer streamRenderer;
@@ -140,7 +148,7 @@ namespace com.osakishokai.vpm.drinkbase.us
         private void SolveLiquid()
         {
             if (profR == null || liquid == null) return;
-            Vector3 u = liquid.transform.InverseTransformDirection(Vector3.up).normalized;
+            Vector3 u = liquid.transform.InverseTransformDirection((Vector3.up + tilt).normalized).normalized;
             if (Vector3.Dot(u, solvedUp) > 0.99995f && solvedFill == fill) return;
             solvedUp = u;
             solvedFill = fill;
@@ -154,6 +162,7 @@ namespace com.osakishokai.vpm.drinkbase.us
             solvedK = (lo + hi) * 0.5f;
             liquid.GetPropertyBlock(liqMpb);
             liqMpb.SetFloat("_SurfOff", solvedK);
+            liqMpb.SetVector("_UpLocal", new Vector4(u.x, u.y, u.z, 1f));
             liqMpb.SetFloat("_Empty", fill <= 0f ? 1f : 0f);
             liquid.SetPropertyBlock(liqMpb);
         }
@@ -192,13 +201,29 @@ namespace com.osakishokai.vpm.drinkbase.us
         private Quaternion lastRot;
         private bool wake = true;
 
+        // 動かした加速度で水面を傾けるばね(DrinkVessel.StepSlosh と同じ式)。持っていない人にも、同期で動く瓶の動きから同じに揺れる
+        private void StepSlosh(Vector3 vel, float rdt)
+        {
+            float dt = Mathf.Min(rdt, 0.05f);
+            Vector3 prevS = sVel;
+            float k = 1f - Mathf.Exp(-dt / 0.03f);
+            sVel = Vector3.Lerp(sVel, vel, k);
+            sAcc = Vector3.Lerp(sAcc, (sVel - prevS) / dt, k);
+            Vector3 target = Vector3.ClampMagnitude(new Vector3(sAcc.x, 0f, sAcc.z) / 9.81f, 0.5f);
+            tiltV += (sloshOmega * sloshOmega * (target - tilt) - 2f * sloshDamping * sloshOmega * tiltV) * dt;
+            tilt += tiltV * dt;
+            if (tilt.magnitude > 0.4f) { tilt = tilt.normalized * 0.4f; tiltV *= 0.5f; }
+            sloshing = tilt.sqrMagnitude > 1e-7f || tiltV.sqrMagnitude > 1e-6f || sVel.sqrMagnitude > 1e-8f || sAcc.sqrMagnitude > 1e-6f;
+            if (!sloshing) { tilt = Vector3.zero; tiltV = Vector3.zero; sVel = Vector3.zero; sAcc = Vector3.zero; }
+        }
+
         private void Update()
         {
             Vector3 pos = transform.position;
             Quaternion rot = transform.rotation;
 
             if (rot != lastRot) histUntil = Time.time + HistN * HistDt + 0.5f;
-            if (!wake && !capPending && !charging && !drinking && !drinkSync && flow <= 0f && !emitting && pos == lastPos && rot == lastRot && Time.time > histUntil
+            if (!wake && !sloshing && !capPending && !charging && !drinking && !drinkSync && flow <= 0f && !emitting && pos == lastPos && rot == lastRot && Time.time > histUntil
                 && (pourSource == null || (pourSource.volume <= 0.001f && !pourSource.isPlaying)))
             {
                 lastVel = Vector3.zero;
@@ -207,8 +232,10 @@ namespace com.osakishokai.vpm.drinkbase.us
             wake = false;
             lastRot = rot;
             bool moved = pos != lastPos;
-            lastVel = (pos - lastPos) / Mathf.Max(Time.deltaTime, 1e-3f);
+            float rdt = Mathf.Max(Time.deltaTime, 1e-3f);
+            lastVel = (pos - lastPos) / rdt;
             lastPos = pos;
+            StepSlosh(lastVel, rdt);
             if (moved && nearN > 0) ClinkStep();
             if (charging) ChargeStep();
             SolveLiquid();
