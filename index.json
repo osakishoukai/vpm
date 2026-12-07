@@ -1265,6 +1265,23 @@
           },
           "url": "https://github.com/osakishoukai/vpm/releases/download/door-1.0.0/com.osakishokai.vpm.door-1.0.0.zip",
           "zipSHA256": "b874e901ec99db3d49b1a24cbf2a11a04b3d58f89fa69e38f02ba29a07dd00c1"
+        },
+        "1.1.0": {
+          "name": "com.osakishokai.vpm.door",
+          "displayName": "Osaki Door",
+          "version": "1.1.0",
+          "unity": "2022.3",
+          "description": "扉(片開き・両開き・引き戸。手動・自動。U#)",
+          "license": "MIT",
+          "author": {
+            "name": "Osaki Shoukai",
+            "url": "https://osakishoukai.github.io/"
+          },
+          "vpmDependencies": {
+            "com.vrchat.worlds": ">=3.10.6"
+          },
+          "url": "https://github.com/osakishoukai/vpm/releases/download/door-1.1.0/com.osakishokai.vpm.door-1.1.0.zip",
+          "zipSHA256": "d671d3df31e6fa2d250d90091ee30d9a5a41ce61c273fd311c1a0494613cd790"
         }
       }
     }

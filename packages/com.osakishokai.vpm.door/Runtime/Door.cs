@@ -65,6 +65,8 @@ namespace com.osakishokai.vpm.door
         public void _Toggle() { _SetOpen(!open); }
         /// <summary>定常状態に戻す(リセットボタンから)</summary>
         public void _ResetDoor() { _SetOpen(restOpen); }
+        /// <summary>定常状態に戻す(全員の手元で呼ばれる。持ち主だけが戻す)</summary>
+        public void _ToRest() { if (!automatic) RequestOpen(restOpen); }
         public void _SetOpen(bool want)
         {
             if (!automatic) SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(RequestOpen), want);
