@@ -1,8 +1,10 @@
 // すくう・つまむ・食べる道具(お玉・しゃもじ・トング・箸・レンゲ・フォーク)。持てる物に付ける。
 // 先に載せる物(loads)は道具の子なので、動かしても外れない。FoodSpot への配線はビルドと Play の時に自動。
-//   お玉・しゃもじ: touch あり・eats なし。鍋に触れるとすくい、器に触れると盛る
-//   トング:         touch なし・eats なし・腕 armA/armB。Use でつまみ、もう一度 Use で放す(器の上なら盛る。器の外なら消える)
-//   箸・レンゲ・スプーン・フォーク: touch あり・eats あり。触れると食べ物がくっつき、Use で食べる(音・粒、縮みながら消える)
+// 欄は 2 つ: くっつける時 get(さわる / Use)・付いている時の Use use(はなす / たべる / 他の物にくっつける)。組み合わせは自由
+//   お玉・しゃもじ: Touch・Give。鍋に触れるとすくい、器に触れるか Use で盛る。届く器が無ければ付いたまま
+//   トング:         Use・Release・腕 armA/armB。Use でつまみ、もう一度 Use で放す(器の上なら盛る。器の外なら、道具の子の一口は消え、本物は手で放したのと同じ)
+//   箸・レンゲ・スプーン・フォーク: Touch・Eat。触れると食べ物がくっつき、Use で食べる(音・粒、縮みながら消える)
+// 混ぜるだけの菜箸は FoodTool にしない(FoodCook の頭)
 // StickTo に Keep「トング」を書いた本物の持てる物(パンなど)は、トングの Use でつまみ、もう一度 Use で、手で放した時と同じにくっつく。
 // Keep「箸」を書いた本物は、箸に触れるとくっつき、Use で食べる。
 // 取れる所に先が来ると、手が小さく震えて Use の字が変わる。デスクトップは deskReach まで届く(Use だけ)。
@@ -18,6 +20,9 @@ using com.osakishokai.vpm.stick;
 
 namespace com.osakishokai.vpm.foodtool
 {
+    public enum FoodGet { Touch, Use }
+    public enum FoodUse { Release, Eat, Give }
+
     [UdonBehaviourSyncMode(BehaviourSyncMode.Any)]
     public class FoodTool : UdonSharpBehaviour
     {
@@ -29,10 +34,10 @@ namespace com.osakishokai.vpm.foodtool
         public string[] loadNames;
         [Tooltip("loads と同じ順: 食べた後に残る物の名前(春巻き → 半分の春巻き)。空なら無くなる")]
         public string[] afterEat;
-        [Tooltip("食べる道具(箸・レンゲ・フォーク)")]
-        public bool eats;
-        [Tooltip("触れただけですくう・盛る(お玉・しゃもじ・レンゲ)。外すと Use でつまむ(トング)")]
-        public bool touch;
+        [Tooltip("くっつける時。Touch=さわる(お玉・しゃもじ・箸・レンゲ) / Use=Use でつまむ(トング)")]
+        public FoodGet get = FoodGet.Touch;
+        [Tooltip("付いている時の Use。Release=はなす(トング) / Eat=たべる(箸・レンゲ・フォーク) / Give=他の物にくっつける(お玉・しゃもじ)")]
+        public FoodUse use = FoodUse.Eat;
         [Tooltip("先からこの距離(m)以内なら取れる・盛れる")]
         public float reach = 0.045f;
         [Tooltip("デスクトップの人が Use した時に届く距離(m)")]
@@ -64,6 +69,7 @@ namespace com.osakishokai.vpm.foodtool
         [System.NonSerialized] public int load = -1;
 
         private VRCPickup pickup;
+        private bool eats, touch;
         private bool inited, looping, armed = true, near;
         private FoodSpot found;
         private StickTo foundGrip, grip;
@@ -79,6 +85,8 @@ namespace com.osakishokai.vpm.foodtool
         {
             if (inited) return;
             inited = true;
+            eats = use == FoodUse.Eat;
+            touch = get == FoodGet.Touch;
             pickup = (VRCPickup)GetComponent(typeof(VRCPickup));
             Apply(load);
         }
@@ -99,7 +107,7 @@ namespace com.osakishokai.vpm.foodtool
             float deg = load != -1 ? armHoldDeg : held ? armOpenDeg : 0f;
             if (armA != null) armA.localRotation = Quaternion.Euler(0f, deg, 0f);
             if (armB != null) armB.localRotation = Quaternion.Euler(0f, -deg, 0f);
-            if (pickup != null) pickup.UseText = load == -2 ? (eats ? "食べる" : "はなす") : load < 0 ? (near ? (touch ? "すくえる" : "つまめる") : (touch ? "すくう" : "つまむ")) : eats ? "食べる" : near ? "盛る" : "はなす";
+            if (pickup != null) pickup.UseText = load == -2 ? (eats ? "食べる" : use == FoodUse.Give ? "置く" : "はなす") : load < 0 ? (near ? (touch ? "すくえる" : "つまめる") : (touch ? "すくう" : "つまむ")) : eats ? "食べる" : near || use == FoodUse.Give ? "盛る" : "はなす";
         }
 
         private bool Desktop()
@@ -134,7 +142,7 @@ namespace com.osakishokai.vpm.foodtool
                 for (int k = 0; k < grips.Length; k++)
                 {
                     StickTo g = grips[k];
-                    if (g == null || !g.gameObject.activeInHierarchy || g.riding == StickTo.Gone || g._IsHeld() || g.transform == transform) continue;
+                    if (g == null || !g.gameObject.activeInHierarchy || g.riding == StickTo.Gone || g.locked || g._IsHeld() || g.transform == transform) continue;
                     // 先から物の箱までの距離
                     Vector3 l = Quaternion.Inverse(g.transform.rotation) * (at - g.transform.position) - g.boxCenter;
                     Vector3 h = g.boxHalf;
@@ -195,9 +203,9 @@ namespace com.osakishokai.vpm.foodtool
                 Set(-1, 0);
                 return;
             }
-            if (load == -2) { LetGo(); return; }
+            if (load == -2) { if (use != FoodUse.Give || grip == null || grip._Reaches()) LetGo(); return; }
             if (Find(Desktop() ? deskReach : reach)) Act();
-            else if (load >= 0) Set(-1, 2);
+            else if (load >= 0 && use != FoodUse.Give) Set(-1, 2);
         }
 
         private void LetGo()

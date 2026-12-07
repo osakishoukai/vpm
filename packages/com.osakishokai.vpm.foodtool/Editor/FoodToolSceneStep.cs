@@ -16,11 +16,31 @@ namespace com.osakishokai.vpm.foodtool.editor
         public void BeginPlay() { }
         public void EndPlay() { }
 
+        // 焼ける食べ物: 自分の StickTo と、混ぜる道具の先(合言葉の合う StickBase)をつなぐ
+        static void Cooks(GameObject[] roots, FoodCook[] cooks)
+        {
+            var bases = roots.SelectMany(g => g.GetComponentsInChildren<StickBase>(true)).ToArray();
+            foreach (var c in cooks)
+            {
+                c.item = c.GetComponentInParent<StickTo>(true);
+                if (c.item == null) { Debug.LogError("[FOODTOOL-BUILD] " + c.name + " の FoodCook に StickTo が無い", c); continue; }
+                if (c.item.onTidy == null || !c.item.onTidy.Contains(c)) c.item.onTidy = (c.item.onTidy ?? new UdonSharp.UdonSharpBehaviour[0]).Append(c).ToArray();
+                var tips = c.by == CookBy.Stir ? bases.Where(b => b.aikotoba == c.stirWord).ToArray() : new StickBase[0];
+                if (c.by == CookBy.Stir && tips.Length == 0) Debug.LogWarning("[FOODTOOL-BUILD] " + c.name + " を混ぜる「" + c.stirWord + "」の StickBase が無い", c);
+                foreach (var b in tips) { b.onCall = true; if (b.half.x <= 0f) b.half = Vector2.one * 0.01f; }
+                c.tips = tips.Select(b => b.transform).ToArray();
+                c.tipPickups = tips.Select(b => b.GetComponentInParent<VRC.SDK3.Components.VRCPickup>(true)).ToArray();
+                UdonSharpEditorUtility.CopyProxyToUdon(c);
+            }
+        }
+
         public void ProcessScene(Scene scene, CommonSceneMode mode)
         {
             if (!scene.IsValid() || !scene.isLoaded) return;
             var roots = scene.GetRootGameObjects();
             var tools = roots.SelectMany(g => g.GetComponentsInChildren<FoodTool>(true)).ToArray();
+            var cooks = roots.SelectMany(g => g.GetComponentsInChildren<FoodCook>(true)).ToArray();
+            if (cooks.Length > 0) Cooks(roots, cooks);
             if (tools.Length == 0) return;
             var spots = roots.SelectMany(g => g.GetComponentsInChildren<FoodSpot>(true)).ToArray();
             var sticks = roots.SelectMany(g => g.GetComponentsInChildren<StickTo>(true)).ToArray();
@@ -34,7 +54,7 @@ namespace com.osakishokai.vpm.foodtool.editor
                 // Use で使う道具は投げ捨てにしない(オートホールドも Yes のまま)
                 var self = t.GetComponent<StickTo>();
                 if (self != null) self.toss = false;
-                if (string.IsNullOrEmpty(t.gripWord)) t.gripWord = t.eats ? "箸" : t.touch ? "" : "トング";
+                if (string.IsNullOrEmpty(t.gripWord)) t.gripWord = t.use == FoodUse.Eat ? "箸" : t.get == FoodGet.Touch ? "" : "トング";
                 var grips = sticks.Where(s => s._Knows(t.gripWord)).ToArray();
                 if (t.tip != null && grips.Length > 0 && t.gripBase == null)
                 {

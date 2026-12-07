@@ -26,6 +26,8 @@ namespace com.osakishokai.vpm.foodtool
         public bool startFull = true;
         [Tooltip("段で減る(pieces[0]=残り1 … 最後=満。今の段だけを出す)。kinds は 1 つ目だけ使う")]
         public bool stages;
+        [Tooltip("段の物: 1 杯で増える段(0 = 1 杯で満。1 = 1 段ずつ。おしるこ・大盛り)")]
+        public int perScoop = 0;
         [Tooltip("盛った物を、道具の先にあった位置・向きのまま置く(外すと pieces の元の場所)")]
         public bool freePlace = true;
         [Tooltip("すくう・盛る所の中心。空ならこの物の位置")]
@@ -113,10 +115,18 @@ namespace com.osakishokai.vpm.foodtool
             {
                 if ((mask & (1 << i)) != 0 || _Kind(i) != kind) continue;
                 foundDistance = d;
-                // 段の物は 1 回で満になる
-                return stages ? n - 1 : i;
+                return i;
             }
             return -1;
+        }
+
+        /// <summary>段の物の一番上を 1 段取る(椀を Use で飲む等、作品の側から)。取った番号(-1=空)</summary>
+        public int _TakeTop()
+        {
+            _Init();
+            int i = Top();
+            if (i >= 0) _Take(i);
+            return i;
         }
 
         public void _Take(int i)
@@ -156,7 +166,7 @@ namespace com.osakishokai.vpm.foodtool
         {
             _Init();
             if (!Networking.IsOwner(gameObject) || !accepts || i < 0 || i >= n) return;
-            if (stages) mask = (1 << n) - 1;
+            if (stages) mask = (1 << (perScoop <= 0 ? n : Mathf.Min(n, Top() + 1 + perScoop))) - 1;
             else
             {
                 // 同時に盛られて埋まっていたら、同じ食べ物の別の空きへ
