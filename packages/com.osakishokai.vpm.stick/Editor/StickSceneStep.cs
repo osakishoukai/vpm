@@ -24,6 +24,7 @@ namespace com.osakishokai.vpm.stick.editor
             var roots = scene.GetRootGameObjects().OrderBy(g => g.transform.GetSiblingIndex()).ToArray();
             var items = roots.SelectMany(g => g.GetComponentsInChildren<StickTo>(true)).ToList();
             if (items.Count == 0 || items.Any(i => i.hub != null)) return;
+            foreach (var it in items) Unnest(it);
             var bases = roots.SelectMany(g => g.GetComponentsInChildren<StickBase>(true)).ToList();
 
             var go = new GameObject("__StickHub");
@@ -34,8 +35,8 @@ namespace com.osakishokai.vpm.stick.editor
             hub.items = items.ToArray();
             hub.baseItem = bases.Select(b => items.IndexOf(b.GetComponentInParent<StickTo>(true))).ToArray();
             hub.basePickup = bases.Select(b => b.GetComponentInParent<VRCPickup>(true)).ToArray();
-            hub.koto = AssetDatabase.LoadAssetAtPath<AudioClip>("Packages/com.osakishokai.vpm.stick/Runtime/Koto.wav");
-            hub.boyon = AssetDatabase.LoadAssetAtPath<AudioClip>("Packages/com.osakishokai.vpm.stick/Runtime/Boyon.wav");
+            hub.koto = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Osaki/Common/Stick/Koto.wav");
+            hub.boyon = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Osaki/Common/Stick/Boyon.wav");
             hub.speakers = Enumerable.Range(0, 4).Select(k => Speaker(go.transform)).ToArray();
             for (int i = 0; i < bases.Count; i++)
             {
@@ -63,6 +64,32 @@ namespace com.osakishokai.vpm.stick.editor
                 for (int k = 0; k < it.how.Length; k++)
                     if (it.how[k] != StickHow.Gravity && it.how[k] != StickHow.Follow && (it.aikotoba == null || k >= it.aikotoba.Length || !words.Contains(it.aikotoba[k])))
                         Debug.LogWarning("[STICK-BUILD] " + it.name + " の合言葉「" + (it.aikotoba != null && k < it.aikotoba.Length ? it.aikotoba[k] : "") + "」を名乗る StickBase が無い", it);
+        }
+
+        // 持てる物の子に入れた持てる物(お盆の下にコップを入れた prefab)は、一番外の物の隣へ出し、載った形で始める。
+        // 子のままだと、机に置いた後もお盆と一緒に動き、載せて速く動かすと「他の仕掛けが動かした」と見て外れる
+        static void Unnest(StickTo it)
+        {
+            StickTo near = null, top = null;
+            bool shown = true, seen = true;
+            for (var p = it.transform.parent; p != null; p = p.parent)
+            {
+                var s = p.GetComponent<StickTo>();
+                if (s != null) { near = near ?? s; top = s; seen = shown; }
+                shown &= p.gameObject.activeSelf;
+            }
+            if (top == null || !seen) return;   // 隠してある親の下の物は、出すと見えてしまう
+            if (it.startOn == null && !it.startGone)
+            {
+                var on = it.transform.parent.GetComponentInParent<StickBase>(true);
+                if (on == null || on.GetComponentInParent<StickTo>(true) != near)
+                {
+                    on = near.gameObject.AddUdonSharpComponent<StickBase>();   // 載せる所の無い物(鍋の蓋): 手で取るまで一緒に動くだけ
+                    on.aikotoba = ""; on.onCall = true; on.half = Vector2.one * 0.01f;
+                }
+                it.startOn = on;
+            }
+            it.transform.SetParent(top.transform.parent, true);
         }
 
         static void OldAutoHold(VRCPickup pu)

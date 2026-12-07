@@ -727,16 +727,19 @@ namespace com.osakishokai.vpm.stick
             else _Send(-1, transform.position, transform.rotation);
         }
 
-        // 遅れて来た人へ: 物の持ち主が数秒後に配り直す(最初のままの物は配らない)
-        public override void OnPlayerJoined(VRCPlayerApi player)
-        {
-            if (!changed || player == null || player.isLocal || !_Mine()) return;
-            SendCustomEventDelayedSeconds(nameof(_LateSync), Random.Range(4f, 8f));
-        }
-
+        /// <summary>遅れて来た人へ配り直す(hub が呼ぶ。最初のままの物は配らない)</summary>
         public void _LateSync()
         {
-            if (_Mine()) SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(SyncRide), riding, ridePos, rideRot);
+            if (changed && _Mine()) SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(SyncRide), riding, ridePos, rideRot);
         }
+
+#if UNITY_EDITOR && !COMPILER_UDONSHARP
+        // 部品を足した時: 共通の音(出荷物に一緒に入るよう、欄に入れる)
+        void Reset()
+        {
+            sound = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Osaki/Common/Stick/Koto.wav");
+            tossSound = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Osaki/Common/Stick/Boyon.wav");
+        }
+#endif
     }
 }

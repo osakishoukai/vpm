@@ -64,6 +64,33 @@ namespace com.osakishokai.vpm.stick
             }
         }
 
+        // 遅れて来た人へ: 4 秒後から約 4 秒かけて、動いた物を順に配り直す。動いたかは配る時に見る(入った時に決めると、その人の読み込み中の最初の 1 回が届かない)
+        private int late = -1;
+        private bool lateAgain;
+        public override void OnPlayerJoined(VRCPlayerApi player)
+        {
+            if (player != null && !player.isLocal) SendCustomEventDelayedSeconds(nameof(_LateStart), 4f);
+        }
+
+        public void _LateStart()
+        {
+            if (late >= 0) { lateAgain = true; return; }
+            late = 0;
+            _LateTick();
+        }
+
+        public void _LateTick()
+        {
+            for (int k = items.Length / 40; k >= 0 && late < items.Length; k--, late++) if (items[late] != null) items[late]._LateSync();
+            if (late >= items.Length)
+            {
+                late = lateAgain ? 0 : -1;
+                lateAgain = false;
+                if (late < 0) return;
+            }
+            SendCustomEventDelayedSeconds(nameof(_LateTick), 0.1f);
+        }
+
         // リスポーンした人の体に着いている物を外す(本人の手元で。手に持った物・付いて来るお盆はそのまま)
         public override void OnPlayerRespawn(VRCPlayerApi player)
         {
