@@ -1,0 +1,144 @@
+// ビルドと Play の時に、場面の StickBase・StickTo へ番号を振り、大きさを測り、StickHub を 1 つ作ってつなぐ(手の登録は無し)。
+using System.Collections.Generic;
+using System.Linq;
+using UdonSharpEditor;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using VRC.SDK3.Components;
+using com.osakishokai.vpm.build;
+
+namespace com.osakishokai.vpm.stick.editor
+{
+    public sealed class StickSceneStep : ICommonSceneStep
+    {
+        public int Phase => 150;   // ShadowPickup が本物を作った後
+        public void PrepareBuild() { }
+        public void PreparePlay() { }
+        public void BeginPlay() { }
+        public void EndPlay() { }
+
+        public void ProcessScene(Scene scene, CommonSceneMode mode)
+        {
+            if (!scene.IsValid() || !scene.isLoaded) return;
+            var roots = scene.GetRootGameObjects().OrderBy(g => g.transform.GetSiblingIndex()).ToArray();
+            var items = roots.SelectMany(g => g.GetComponentsInChildren<StickTo>(true)).ToList();
+            if (items.Count == 0 || items.Any(i => i.hub != null)) return;
+            var bases = roots.SelectMany(g => g.GetComponentsInChildren<StickBase>(true)).ToList();
+
+            var go = new GameObject("__StickHub");
+            go.SetActive(false);
+            SceneManager.MoveGameObjectToScene(go, scene);
+            var hub = go.AddUdonSharpComponent<StickHub>();
+            hub.bases = bases.ToArray();
+            hub.items = items.ToArray();
+            hub.baseItem = bases.Select(b => items.IndexOf(b.GetComponentInParent<StickTo>(true))).ToArray();
+            hub.koto = AssetDatabase.LoadAssetAtPath<AudioClip>("Packages/com.osakishokai.vpm.stick/Runtime/Koto.wav");
+            hub.speakers = Enumerable.Range(0, 4).Select(k => Speaker(go.transform)).ToArray();
+            for (int i = 0; i < bases.Count; i++)
+            {
+                bases[i].index = i;
+                if (bases[i].half.x <= 0f || bases[i].half.y <= 0f) FitBase(bases[i]);
+                UdonSharpEditorUtility.CopyProxyToUdon(bases[i]);
+            }
+            for (int i = 0; i < items.Count; i++)
+            {
+                items[i].index = i;
+                items[i].hub = hub;
+                FitItem(items[i]);
+                UdonSharpEditorUtility.CopyProxyToUdon(items[i]);
+            }
+            UdonSharpEditorUtility.CopyProxyToUdon(hub);
+            go.SetActive(true);
+            Debug.Log("[STICK-BUILD] くっつく物 " + items.Count + "・くっつかれる物 " + bases.Count + " をつないだ (scene=" + scene.name + ")");
+
+            var words = new HashSet<string>(bases.Select(b => b.aikotoba));
+            foreach (var it in items)
+                for (int k = 0; k < it.how.Length; k++)
+                    if (it.how[k] != StickHow.Gravity && (it.aikotoba == null || k >= it.aikotoba.Length || !words.Contains(it.aikotoba[k])))
+                        Debug.LogWarning("[STICK-BUILD] " + it.name + " の合言葉「" + (it.aikotoba != null && k < it.aikotoba.Length ? it.aikotoba[k] : "") + "」を名乗る StickBase が無い", it);
+        }
+
+        static AudioSource Speaker(Transform parent)
+        {
+            var g = new GameObject("Speaker");
+            g.transform.SetParent(parent, false);
+            var a = g.AddComponent<AudioSource>();
+            a.playOnAwake = false; a.spatialBlend = 1f; a.dopplerLevel = 0f;
+            a.rolloffMode = AudioRolloffMode.Linear; a.minDistance = 0.5f; a.maxDistance = 8f;
+            var v = g.AddComponent<VRCSpatialAudioSource>();
+            v.EnableSpatialization = true; v.UseAudioSourceVolumeCurve = true; v.Gain = 0f; v.Near = 0f; v.Far = 8f; v.VolumetricRadius = 0f;
+            return a;
+        }
+
+        // 見た目の頂点を、root から見た m(拡大縮小は掛けない)で集める。中に入れ子の別の StickTo(載せてある物)は数えない
+        static List<Vector3[]> Tris(Component root)
+        {
+            var list = new List<Vector3[]>();
+            var self = root.GetComponentInParent<StickTo>(true);
+            Quaternion inv = Quaternion.Inverse(root.transform.rotation);
+            foreach (var r in root.GetComponentsInChildren<Renderer>(false))
+            {
+                if (!r.enabled || r.GetComponentInParent<StickTo>(true) != self) continue;
+                Mesh m = r is SkinnedMeshRenderer s ? s.sharedMesh : r is MeshRenderer ? r.GetComponent<MeshFilter>()?.sharedMesh : null;
+                if (m == null) continue;
+                Vector3 L(Vector3 v) => inv * (r.transform.TransformPoint(v) - root.transform.position);
+                if (!m.isReadable)
+                {
+                    // 読めないメッシュは箱で代える(面は上の面)
+                    Bounds b = m.bounds; Vector3 a = b.min, c = b.max;
+                    var p = new Vector3[8];
+                    for (int i = 0; i < 8; i++) p[i] = L(new Vector3((i & 1) == 0 ? a.x : c.x, (i & 2) == 0 ? a.y : c.y, (i & 4) == 0 ? a.z : c.z));
+                    int[] q = { 0, 1, 3, 0, 3, 2, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 3, 7, 1, 7, 5 };
+                    for (int i = 0; i < q.Length; i += 3) list.Add(new[] { p[q[i]], p[q[i + 1]], p[q[i + 2]] });
+                    continue;
+                }
+                var vs = m.vertices.Select(L).ToArray();
+                var ts = m.triangles;
+                for (int i = 0; i < ts.Length; i += 3) list.Add(new[] { vs[ts[i]], vs[ts[i + 1]], vs[ts[i + 2]] });
+            }
+            return list;
+        }
+
+        static bool Box(List<Vector3[]> tris, out Bounds b)
+        {
+            b = new Bounds();
+            if (tris.Count == 0) return false;
+            b = new Bounds(tris[0][0], Vector3.zero);
+            foreach (var t in tris) foreach (var v in t) b.Encapsulate(v);
+            return true;
+        }
+
+        public static void FitItem(StickTo it)
+        {
+            if (!Box(Tris(it), out Bounds b)) return;
+            it.boxCenter = b.center;
+            it.boxHalf = b.extents;
+        }
+
+        // 範囲 = 見た目の広がり。面 = 真ん中あたりを上から見た一番上の面(縁の立ち上がりでなく、載る所)
+        public static void FitBase(StickBase s)
+        {
+            var tris = Tris(s);
+            if (!Box(tris, out Bounds b)) { Debug.LogWarning("[STICK-BUILD] " + s.name + " に見た目が無く、載る範囲を測れない(half を書く)", s); return; }
+            var hs = new List<float>();
+            foreach (float u in new[] { -0.3f, 0f, 0.3f }) foreach (float v in new[] { -0.3f, 0f, 0.3f })
+            {
+                float x = b.center.x + u * b.extents.x + 0.00013f, z = b.center.z + v * b.extents.z + 0.00017f, top = float.MinValue;
+                foreach (var t in tris)
+                {
+                    float d = (t[1].z - t[2].z) * (t[0].x - t[2].x) + (t[2].x - t[1].x) * (t[0].z - t[2].z);
+                    if (Mathf.Abs(d) < 1e-12f) continue;
+                    float p = ((t[1].z - t[2].z) * (x - t[2].x) + (t[2].x - t[1].x) * (z - t[2].z)) / d;
+                    float q = ((t[2].z - t[0].z) * (x - t[2].x) + (t[0].x - t[2].x) * (z - t[2].z)) / d;
+                    if (p < 0f || q < 0f || p + q > 1f) continue;
+                    top = Mathf.Max(top, p * t[0].y + q * t[1].y + (1f - p - q) * t[2].y);
+                }
+                if (top > float.MinValue) hs.Add(top);
+            }
+            hs.Sort();
+            s.surface = new Vector3(b.center.x, hs.Count > 0 ? hs[hs.Count / 2] : b.max.y, b.center.z);
+            s.half = new Vector2(Mathf.Max(b.extents.x, 0.01f), Mathf.Max(b.extents.z, 0.01f));
+        }
+    }
+}
