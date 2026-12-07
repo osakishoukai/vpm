@@ -2,12 +2,14 @@
 //   鍋・ジャー・バット: infinite(取っても減らない)。pieces は空でよい(kinds に 1 つ名前を書く)
 //   皿・丼: pieces に一口ずつの見た目を並べ、kinds に同じ順で食べ物の名前(FoodTool.loadNames と同じ言葉)。accepts で道具から盛れる
 //   丼のご飯・汁のように段で減る物: stages(pieces[0]=残り1 … 最後=満。今の段だけを出す)
+// 本物の持てる物(StickTo)に食べ物の名前を合言葉として書くと(卵 = Normal「卵」)、accepts の器の上で放した時に消えて、同じ名前の所が埋まる。卵・牛乳・粉 → ボウル
 // 通信・遅れて来た人への配り直し込み。状態を決めるのは持ち主だけ。
 using UdonSharp;
 using UnityEngine;
 using VRC.SDKBase;
 using VRC.SDK3.UdonNetworkCalling;
 using VRC.Udon.Common.Interfaces;
+using com.osakishokai.vpm.stick;
 
 namespace com.osakishokai.vpm.foodtool
 {
@@ -34,6 +36,8 @@ namespace com.osakishokai.vpm.foodtool
         public Transform mouth;
         [Tooltip("すくう・盛る所の広さ(m。半径)")]
         public float radius = 0.08f;
+
+        [HideInInspector] public StickBase[] drops;
 
         [System.NonSerialized] public int mask;
 
@@ -181,6 +185,48 @@ namespace com.osakishokai.vpm.foodtool
             }
             Commit();
         }
+
+        /// <summary>全部埋まっているか(infinite はいつも)</summary>
+        public bool _Full()
+        {
+            _Init();
+            return infinite || (n > 0 && (stages ? Top() == n - 1 : mask == (1 << n) - 1));
+        }
+
+        /// <summary>満にする・空にする(誰の手元からでも呼べる)</summary>
+        public void _Fill(bool full)
+        {
+            if (Networking.IsOwner(gameObject)) RequestFill(full);
+            else SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(RequestFill), full);
+        }
+
+        [NetworkCallable(10)]
+        public void RequestFill(bool full)
+        {
+            _Init();
+            if (!Networking.IsOwner(gameObject) || infinite) return;
+            mask = full ? (1 << n) - 1 : 0;
+            for (int i = 0; i < n; i++) { pos[i] = pos0[i]; rot[i] = rot0[i]; }
+            Commit();
+        }
+
+        // 本物の材料が、この器の上で放された(放した人の手元)
+        public void _OnStick()
+        {
+            for (int k = 0; k < drops.Length; k++)
+            {
+                StickTo it = drops[k] == null ? null : drops[k].stuck;
+                if (it == null) continue;
+                drops[k].stuck = null;
+                int i = _FindPut(_Mouth(), 1f, drops[k].aikotoba);
+                if (i < 0) continue;
+                _Put(i, it.transform.position, it.transform.rotation);
+                it._Eat();
+            }
+        }
+
+        /// <summary>定常状態に戻す(全員の手元で呼ばれる。持ち主だけが戻す)</summary>
+        public void _ToRest() { if (changed) _ResetSpot(); }
 
         /// <summary>片付け・作り直し(持ち主の手元で呼ぶ): 最初の状態に戻す</summary>
         public void _ResetSpot()

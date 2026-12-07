@@ -321,6 +321,16 @@ namespace com.osakishokai.vpm.foodtool
             else if (load >= 0) Set(-1, 0);
         }
 
+        /// <summary>定常状態に戻す(全員の手元で呼ばれる。持ち主だけが戻す)。StickTo の付いた道具の場所は StickTo が戻す</summary>
+        public void _ToRest()
+        {
+            _ResetTool();
+            if (!Networking.IsOwner(gameObject) || GetComponent<StickTo>() != null) return;
+            VRCObjectSync os = (VRCObjectSync)GetComponent(typeof(VRCObjectSync));
+            if (pickup != null && pickup.IsHeld) pickup.Drop();
+            if (os != null) os.Respawn();
+        }
+
         public override void OnPlayerJoined(VRCPlayerApi player)
         {
             if (load == -1 || player == null || player.isLocal || !Networking.IsOwner(gameObject)) return;

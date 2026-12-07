@@ -13,7 +13,8 @@
         "VRC.SDKBase.Editor",
         "VRCSDKBase",
         "com.osakishokai.vpm.build",
-        "com.osakishokai.vpm.foodtool"
+        "com.osakishokai.vpm.foodtool",
+        "com.osakishokai.vpm.stick.editor"
     ],
     "includePlatforms": [
         "Editor"
