@@ -131,10 +131,10 @@ namespace com.osakishokai.vpm.door
             SyncOpen(near != restOpen, true);
         }
 
-        // 遅れて来た人へ: 定常と違う時だけ
+        // 遅れて来た人へ: 数秒後に定常と違う時だけ(入った時に決めると、その人の読み込み中の最初の 1 回が届かない)
         public override void OnPlayerJoined(VRCPlayerApi player)
         {
-            if (automatic || player == null || player.isLocal || open == restOpen || !Networking.IsOwner(gameObject)) return;
+            if (automatic || player == null || player.isLocal) return;
             SendCustomEventDelayedSeconds(nameof(_LateSync), Random.Range(4f, 8f));
         }
 
