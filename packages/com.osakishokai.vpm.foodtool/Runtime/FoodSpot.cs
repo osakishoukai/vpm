@@ -182,6 +182,12 @@ namespace com.osakishokai.vpm.foodtool
             Commit();
         }
 
+        /// <summary>器(StickTo)が片付いた: 中身も最初の状態へ(誰の手元からでも呼べる)</summary>
+        public void _OnTidy() { SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(RequestReset)); }
+
+        [NetworkCallable(10)]
+        public void RequestReset() { _ResetSpot(); }
+
         private void Commit()
         {
             changed = true;

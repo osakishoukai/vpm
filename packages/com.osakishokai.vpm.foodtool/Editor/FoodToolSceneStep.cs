@@ -23,13 +23,24 @@ namespace com.osakishokai.vpm.foodtool.editor
             var tools = roots.SelectMany(g => g.GetComponentsInChildren<FoodTool>(true)).ToArray();
             if (tools.Length == 0) return;
             var spots = roots.SelectMany(g => g.GetComponentsInChildren<FoodSpot>(true)).ToArray();
-            var grips = roots.SelectMany(g => g.GetComponentsInChildren<StickTo>(true)).Where(s => s.tongs).ToArray();
+            var sticks = roots.SelectMany(g => g.GetComponentsInChildren<StickTo>(true)).ToArray();
+            foreach (var s in spots)
+            {
+                var st = s.GetComponentInParent<StickTo>(true);
+                if (st != null && (st.onTidy == null || !st.onTidy.Contains(s))) st.onTidy = (st.onTidy ?? new UdonSharp.UdonSharpBehaviour[0]).Append(s).ToArray();
+            }
             foreach (var t in tools)
             {
-                if (!t.touch && t.tip != null && grips.Length > 0 && t.gripBase == null)
+                // Use で使う道具は投げ捨てにしない(オートホールドも Yes のまま)
+                var self = t.GetComponent<StickTo>();
+                if (self != null) self.toss = false;
+                if (string.IsNullOrEmpty(t.gripWord)) t.gripWord = t.eats ? "箸" : t.touch ? "" : "トング";
+                var grips = sticks.Where(s => s._Knows(t.gripWord)).ToArray();
+                if (t.tip != null && grips.Length > 0 && t.gripBase == null)
                 {
                     t.gripBase = t.tip.gameObject.AddUdonSharpComponent<StickBase>();
-                    t.gripBase.aikotoba = "";   // 手で放した物は付かない
+                    t.gripBase.aikotoba = t.gripWord;
+                    t.gripBase.onCall = true;
                     t.gripBase.half = Vector2.one * 0.01f;
                     UdonSharpEditorUtility.CopyProxyToUdon(t.gripBase);
                     t.grips = grips;

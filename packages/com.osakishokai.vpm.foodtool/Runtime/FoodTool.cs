@@ -2,9 +2,9 @@
 // 先に載せる物(loads)は道具の子なので、動かしても外れない。FoodSpot への配線はビルドと Play の時に自動。
 //   お玉・しゃもじ: touch あり・eats なし。鍋に触れるとすくい、器に触れると盛る
 //   トング:         touch なし・eats なし・腕 armA/armB。Use でつまみ、もう一度 Use で放す(器の上なら盛る。器の外なら消える)
-//   箸:             touch なし・eats あり。Use でつまみ、Use で食べる
-//   レンゲ・スプーン: touch あり・eats あり。器に触れるとすくい、Use で食べる
-// トング・箸は、tongs を入れた StickTo の物(パンなど本物の持てる物)も Use でつまめる。もう一度 Use で、手で放した時と同じにくっつく。
+//   箸・レンゲ・スプーン・フォーク: touch あり・eats あり。触れると食べ物がくっつき、Use で食べる(音・粒、縮みながら消える)
+// StickTo に Keep「トング」を書いた本物の持てる物(パンなど)は、トングの Use でつまみ、もう一度 Use で、手で放した時と同じにくっつく。
+// Keep「箸」を書いた本物は、箸に触れるとくっつき、Use で食べる。
 // 取れる所に先が来ると、手が小さく震えて Use の字が変わる。デスクトップは deskReach まで届く(Use だけ)。
 // 食べるのは Use した時だけ(口に近づけても食べない)。減らない所(FoodSpot.infinite)からは、食べる道具では取らない。
 using UdonSharp;
@@ -31,12 +31,15 @@ namespace com.osakishokai.vpm.foodtool
         public string[] afterEat;
         [Tooltip("食べる道具(箸・レンゲ・フォーク)")]
         public bool eats;
-        [Tooltip("触れただけですくう・盛る(お玉・しゃもじ・レンゲ)。外すと Use でつまむ(トング・箸)")]
+        [Tooltip("触れただけですくう・盛る(お玉・しゃもじ・レンゲ)。外すと Use でつまむ(トング)")]
         public bool touch;
         [Tooltip("先からこの距離(m)以内なら取れる・盛れる")]
         public float reach = 0.045f;
         [Tooltip("デスクトップの人が Use した時に届く距離(m)")]
         public float deskReach = 0.6f;
+
+        [Tooltip("この合言葉を StickTo に持つ本物の持てる物を付ける。空なら、トング=「トング」・食べる道具=「箸」・お玉=付けない")]
+        public string gripWord = "";
 
         [Header("トングの腕(Y 軸で開閉。A は +、B は -。0 で閉じ)")]
         public Transform armA;
@@ -65,6 +68,9 @@ namespace com.osakishokai.vpm.foodtool
         private FoodSpot found;
         private StickTo foundGrip, grip;
         private float gripAt;
+        private int eating = -1;
+        private float eatAt;
+        private Vector3 eatScale;
         private int foundPiece;
 
         void Start() { _Init(); }
@@ -81,7 +87,8 @@ namespace com.osakishokai.vpm.foodtool
         {
             if (v < -2 || v >= loads.Length) return false;
             load = v;
-            for (int i = 0; i < loads.Length; i++) if (loads[i] != null && loads[i].activeSelf != (i == v)) loads[i].SetActive(i == v);
+            // 食べている物は縮みきってから次を出す
+            if (eating < 0) for (int i = 0; i < loads.Length; i++) if (loads[i] != null && loads[i].activeSelf != (i == v)) loads[i].SetActive(i == v);
             ShowHand();
             return true;
         }
@@ -92,7 +99,7 @@ namespace com.osakishokai.vpm.foodtool
             float deg = load != -1 ? armHoldDeg : held ? armOpenDeg : 0f;
             if (armA != null) armA.localRotation = Quaternion.Euler(0f, deg, 0f);
             if (armB != null) armB.localRotation = Quaternion.Euler(0f, -deg, 0f);
-            if (pickup != null) pickup.UseText = load == -2 ? "はなす" : load < 0 ? (near ? (touch ? "すくえる" : "つまめる") : (touch ? "すくう" : "つまむ")) : eats ? "食べる" : near ? "盛る" : "はなす";
+            if (pickup != null) pickup.UseText = load == -2 ? (eats ? "食べる" : "はなす") : load < 0 ? (near ? (touch ? "すくえる" : "つまめる") : (touch ? "すくう" : "つまむ")) : eats ? "食べる" : near ? "盛る" : "はなす";
         }
 
         private bool Desktop()
@@ -105,7 +112,7 @@ namespace com.osakishokai.vpm.foodtool
         private bool Find(float r)
         {
             found = null; foundGrip = null;
-            if (tip == null || spots == null || (load >= 0 && eats)) return false;
+            if (tip == null || spots == null || (load != -1 && eats)) return false;
             Vector3 at = tip.position;
             float best = 999f;
             for (int k = 0; k < spots.Length; k++)
@@ -127,7 +134,7 @@ namespace com.osakishokai.vpm.foodtool
                 for (int k = 0; k < grips.Length; k++)
                 {
                     StickTo g = grips[k];
-                    if (g == null || !g.gameObject.activeInHierarchy || g._IsHeld() || g.transform == transform) continue;
+                    if (g == null || !g.gameObject.activeInHierarchy || g.riding == StickTo.Gone || g._IsHeld() || g.transform == transform) continue;
                     // 先から物の箱までの距離
                     Vector3 l = Quaternion.Inverse(g.transform.rotation) * (at - g.transform.position) - g.boxCenter;
                     Vector3 h = g.boxHalf;
@@ -177,6 +184,15 @@ namespace com.osakishokai.vpm.foodtool
                 SendCustomNetworkEvent(NetworkEventTarget.All, nameof(PlayEat), load);
                 string next = afterEat != null && load < afterEat.Length ? afterEat[load] : "";
                 Set(string.IsNullOrEmpty(next) ? -1 : System.Array.IndexOf(loadNames, next), 0);
+                return;
+            }
+            if (load == -2 && eats)
+            {
+                armed = false;
+                SendCustomNetworkEvent(NetworkEventTarget.All, nameof(PlayEat), -1);
+                if (grip != null) grip._Eat();
+                grip = null;
+                Set(-1, 0);
                 return;
             }
             if (load == -2) { LetGo(); return; }
@@ -260,7 +276,32 @@ namespace com.osakishokai.vpm.foodtool
             AudioClip c = eatClips != null && v >= 0 && v < eatClips.Length && eatClips[v] != null ? eatClips[v] : eatClip;
             Transform at = tip != null ? tip : transform;
             if (audioPool != null && c != null) audioPool.PlayPitched(c, at, true, Random.Range(0.95f, 1.07f));
+            if (v >= 0 && v < loads.Length && loads[v] != null)
+            {
+                EndEat();
+                eating = v; eatAt = Time.time; eatScale = loads[v].transform.localScale;
+                loads[v].SetActive(true);
+                _EatTick();
+            }
             if (eatFx != null) { eatFx.transform.position = at.position; eatFx.Play(); }
+        }
+
+        private void EndEat()
+        {
+            if (eating < 0) return;
+            loads[eating].transform.localScale = eatScale;
+            eating = -1;
+            Apply(load);
+        }
+
+        // 食べた一口が 0.2 秒で縮んで消える
+        public void _EatTick()
+        {
+            if (eating < 0) return;
+            float k = 1f - (Time.time - eatAt) / 0.2f;
+            if (k <= 0f) { EndEat(); return; }
+            loads[eating].transform.localScale = eatScale * k;
+            SendCustomEventDelayedFrames(nameof(_EatTick), 1);
         }
 
         /// <summary>片付け(持ち主の手元で呼ぶ): 先の物を捨てる</summary>
