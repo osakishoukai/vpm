@@ -24,6 +24,10 @@ namespace com.osakishokai.vpm.stick
         [Tooltip("呼ばれた時だけ(StickTo._Grab)くっつく。トング・箸の先。手で放した物は付かない")]
         public bool onCall;
 
+        [Tooltip("物がくっついた時に _OnStick を呼ぶ U#(置いた人の手元だけ。物は stuck)。空でよい")]
+        public UdonSharpBehaviour onStick;
+        [System.NonSerialized] public StickTo stuck;
+
         [HideInInspector] public int index = -1;
     }
 }

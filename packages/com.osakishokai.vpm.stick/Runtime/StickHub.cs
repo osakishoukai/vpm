@@ -14,6 +14,8 @@ namespace com.osakishokai.vpm.stick
         public StickTo[] items;
         [Tooltip("その StickBase が載っている持てる物(StickTo)の番号。動かない物は -1")]
         public int[] baseItem;
+        [Tooltip("その StickBase が付いている持てる物(トングの先など)。無ければ空")]
+        public VRC.SDK3.Components.VRCPickup[] basePickup;
 
         public AudioSource[] speakers;
         public AudioClip koto;

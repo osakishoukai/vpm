@@ -33,6 +33,7 @@ namespace com.osakishokai.vpm.stick.editor
             hub.bases = bases.ToArray();
             hub.items = items.ToArray();
             hub.baseItem = bases.Select(b => items.IndexOf(b.GetComponentInParent<StickTo>(true))).ToArray();
+            hub.basePickup = bases.Select(b => b.GetComponentInParent<VRCPickup>(true)).ToArray();
             hub.koto = AssetDatabase.LoadAssetAtPath<AudioClip>("Packages/com.osakishokai.vpm.stick/Runtime/Koto.wav");
             hub.boyon = AssetDatabase.LoadAssetAtPath<AudioClip>("Packages/com.osakishokai.vpm.stick/Runtime/Boyon.wav");
             hub.speakers = Enumerable.Range(0, 4).Select(k => Speaker(go.transform)).ToArray();

@@ -1142,6 +1142,24 @@
           },
           "url": "https://github.com/osakishoukai/vpm/releases/download/stick-1.1.0/com.osakishokai.vpm.stick-1.1.0.zip",
           "zipSHA256": "36286ccd57135ec2a9cec23459ed1a8e4016f192ff9cd96162aab73aaeabf0cc"
+        },
+        "1.2.0": {
+          "name": "com.osakishokai.vpm.stick",
+          "displayName": "Osaki Stick",
+          "version": "1.2.0",
+          "unity": "2022.3",
+          "description": "放した物がお盆・皿・机にくっつく(U#)",
+          "license": "MIT",
+          "author": {
+            "name": "Osaki Shoukai",
+            "url": "https://osakishoukai.github.io/"
+          },
+          "vpmDependencies": {
+            "com.vrchat.worlds": ">=3.10.6",
+            "com.osakishokai.vpm.build": "^1.0.0"
+          },
+          "url": "https://github.com/osakishoukai/vpm/releases/download/stick-1.2.0/com.osakishokai.vpm.stick-1.2.0.zip",
+          "zipSHA256": "55be385491af08ddb08f13bf14a3ae8aacb291e897baa97e795b16ed5c5f2e75"
         }
       }
     },

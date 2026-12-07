@@ -58,6 +58,8 @@ namespace com.osakishokai.vpm.stick
         public UdonSharpBehaviour[] onTidy;
         [Tooltip("最初から載っている相手(レンゲの載ったお盆など)。空でよい")]
         public StickBase startOn;
+        [Tooltip("最初は隠れている(FoodCook の becomes で出て来る物)。食べる・片付けると、また隠れる")]
+        public bool startGone;
 
         [HideInInspector] public StickHub hub;
         [HideInInspector] public int index = -1;
@@ -98,7 +100,8 @@ namespace com.osakishokai.vpm.stick
             homePos = transform.position;
             homeRot = transform.rotation;
             scale0 = transform.localScale;
-            if (startOn == null || startOn.index < 0) return;
+            if (startGone && !changed) Apply(Gone, homePos, homeRot);
+            if (startGone || startOn == null || startOn.index < 0) return;
             Transform b = startOn.transform;
             Quaternion inv = Quaternion.Inverse(b.rotation);
             startPos = inv * (transform.position - b.position);
@@ -302,6 +305,8 @@ namespace com.osakishokai.vpm.stick
                 if (b < 0) continue;
                 _Send(b, hub.foundPos, hub.foundRot);
                 Koto();
+                StickBase on = hub.bases[b];
+                if (on.onStick != null) { on.stuck = this; on.onStick.SendCustomEvent("_OnStick"); }
                 return;
             }
             // どこにも届かない: 放した所のまま(トングから放した時は先から離す)
@@ -366,9 +371,39 @@ namespace com.osakishokai.vpm.stick
         {
             _Init();
             if (objectSync != null && !Networking.IsOwner(gameObject)) { SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(RequestRespawn)); return; }
+            if (startGone) { Act(); _Send(Gone, transform.position, transform.rotation); return; }
             _MoveTo(homePos, homeRot);
-            if (onTidy != null) for (int i = 0; i < onTidy.Length; i++) if (onTidy[i] != null) onTidy[i].SendCustomEvent("_OnTidy");
+            Tidied();
             if (startOn != null && startOn.index >= 0 && _Mine()) _Send(startOn.index, startPos, startRot);
+        }
+
+        private void Tidied()
+        {
+            if (onTidy != null) for (int i = 0; i < onTidy.Length; i++) if (onTidy[i] != null) onTidy[i].SendCustomEvent("_OnTidy");
+        }
+
+        /// <summary>隠れている物(startGone・食べた後)をそこへ出し、手で放した時と同じにくっつく先を探す。1 人の手元で呼ぶ</summary>
+        public void _Appear(Vector3 pos, Quaternion rot)
+        {
+            _Init();
+            if (hub == null || riding != Gone || (objectSync != null && !Networking.IsOwner(gameObject))) return;
+            Act();
+            transform.SetPositionAndRotation(pos, rot);
+            _Send(-1, pos, rot);
+            Tidied();
+            _Place();
+        }
+
+        /// <summary>定常状態に戻す(全員の手元で呼ばれる。持ち主だけが戻す。もう元の場所なら何もしない)</summary>
+        public void _ToRest()
+        {
+            _Init();
+            if (hub == null || !_Mine()) return;
+            if (startGone) { if (riding != Gone) _Respawn(); return; }
+            bool on = startOn != null && startOn.index >= 0;
+            bool home = !_IsHeld() && (on ? riding == startOn.index && (ridePos - startPos).sqrMagnitude < 0.000001f && Quaternion.Angle(rideRot, startRot) < 1f
+                : (riding == -1 || riding == Desk) && (transform.position - homePos).sqrMagnitude < 0.000001f && Quaternion.Angle(transform.rotation, homeRot) < 1f);
+            if (!home) _Respawn();
         }
 
         [NetworkCallable(10)]
