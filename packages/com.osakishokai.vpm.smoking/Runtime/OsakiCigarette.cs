@@ -271,6 +271,15 @@ namespace com.osakishokai.vpm.smoking
             SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(ReceiveIgnite), litSeconds);
         }
 
+        /// <summary>定常状態に戻す(全員の手元で呼ばれる。vpm.reset から)</summary>
+        public void _ToRest()
+        {
+            _ResetByButton();
+            if (!Networking.IsOwner(gameObject)) return;
+            if (pickup != null && pickup.IsHeld) pickup.Drop();
+            if (objectSync != null) objectSync.Respawn();
+        }
+
         public void _ResetByButton()
         {
             idleLoop = false;
