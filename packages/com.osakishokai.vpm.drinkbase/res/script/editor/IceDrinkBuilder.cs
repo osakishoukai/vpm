@@ -733,7 +733,7 @@ namespace com.osakishokai.vpm.drinkbase.editor
                 float area = cross.magnitude * 0.5f;
                 if (area < 1e-6f) continue;
                 var n = cross / (area * 2f);
-                if (Mathf.Abs(n.y) > 0.7f) continue;
+                if (Mathf.Abs(n.y) > 0.98f) continue;
                 total += area;
                 tris.Add((a, b, c, total));
             }
