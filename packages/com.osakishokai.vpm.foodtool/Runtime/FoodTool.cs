@@ -197,19 +197,31 @@ namespace com.osakishokai.vpm.foodtool
             if (load == -2 && eats)
             {
                 armed = false;
+                FindGrip();
                 SendCustomNetworkEvent(NetworkEventTarget.All, nameof(PlayEat), -1);
                 if (grip != null) grip._Eat();
                 grip = null;
                 Set(-1, 0);
                 return;
             }
-            if (load == -2) { if (use != FoodUse.Give || grip == null || grip._Reaches()) LetGo(); return; }
+            if (load == -2) { FindGrip(); if (use != FoodUse.Give || grip == null || grip._Reaches()) LetGo(); return; }
             if (Find(Desktop() ? deskReach : reach)) Act();
             else if (load >= 0 && use != FoodUse.Give) Set(-1, 2);
         }
 
+        // 先に付いている本物。grip はつまんだ人の手元だけの値なので、別の人が持った道具では、先に載っている物から探す
+        private bool FindGrip()
+        {
+            if (grip != null && (Time.time - gripAt <= 2f || grip.riding == gripBase.index)) return true;
+            grip = null;
+            if (gripBase == null || grips == null) return false;
+            for (int k = 0; k < grips.Length && grip == null; k++) if (grips[k] != null && grips[k].riding == gripBase.index) grip = grips[k];
+            return grip != null;
+        }
+
         private void LetGo()
         {
+            FindGrip();
             if (grip != null) grip._Release(gripBase.index);
             grip = null;
             Set(-1, 0);
@@ -245,7 +257,7 @@ namespace com.osakishokai.vpm.foodtool
             if (load == -2)
             {
                 // つまんだ物を誰かが手で取った
-                if (grip == null || (Time.time - gripAt > 2f && grip.riding != gripBase.index)) { grip = null; Set(-1, 0); }
+                if (!FindGrip()) Set(-1, 0);
                 return;
             }
             bool hit = Find(reach);
@@ -333,13 +345,13 @@ namespace com.osakishokai.vpm.foodtool
 
         public override void OnPlayerJoined(VRCPlayerApi player)
         {
-            if (load == -1 || player == null || player.isLocal || !Networking.IsOwner(gameObject)) return;
+            if (player == null || player.isLocal) return;
             SendCustomEventDelayedSeconds(nameof(_LateSync), Random.Range(4f, 8f));
         }
 
         public void _LateSync()
         {
-            if (Networking.IsOwner(gameObject)) SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(SyncLoad), load, 0);
+            if (load != -1 && Networking.IsOwner(gameObject)) SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(SyncLoad), load, 0);
         }
     }
 }

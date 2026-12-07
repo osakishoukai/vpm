@@ -1304,6 +1304,26 @@
           },
           "url": "https://github.com/osakishoukai/vpm/releases/download/foodtool-1.2.0/com.osakishokai.vpm.foodtool-1.2.0.zip",
           "zipSHA256": "4a32935a8bf70eb4479a420a0ad947f2bb3c76244bd5527b0e3d4486a6b9827c"
+        },
+        "1.3.0": {
+          "name": "com.osakishokai.vpm.foodtool",
+          "displayName": "Osaki FoodTool",
+          "version": "1.3.0",
+          "unity": "2022.3",
+          "description": "すくう・つまむ・食べる道具と、調理される食べ物(U#)",
+          "license": "MIT",
+          "author": {
+            "name": "Osaki Shoukai",
+            "url": "https://osakishoukai.github.io/"
+          },
+          "vpmDependencies": {
+            "com.vrchat.worlds": ">=3.10.6",
+            "com.osakishokai.vpm.build": "^1.0.0",
+            "com.osakishokai.vpm.audiopool": "^1.0.0",
+            "com.osakishokai.vpm.stick": "^1.2.1"
+          },
+          "url": "https://github.com/osakishoukai/vpm/releases/download/foodtool-1.3.0/com.osakishokai.vpm.foodtool-1.3.0.zip",
+          "zipSHA256": "ca0a36bf4f415e2ae929ec1dbb5b14aa02c0cf0e46362ff98fc95d5348d33aea"
         }
       }
     },

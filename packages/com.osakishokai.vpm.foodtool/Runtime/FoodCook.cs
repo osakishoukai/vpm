@@ -1,5 +1,6 @@
 // 調理される物(食べ物)。「調理器具とは、触れた物にイベントを起こすもの」。変わる物・覚える物は全部こちらで、器具の側に U# は要らない。
 // 器具: 働く所(杵の頭・包丁の刃・菜箸の先・布巾の面)に VRC Contact Sender を置き、Collision Tags に合言葉(「杵」など)を書く。形は働く所だけ(柄は含めない)。1 つの道具に複数置いてよい
+//       出てきた物で働く器具(ソース・絞るレモン・塩・バーナー・醤油差し)は、その Sender を FoodPour が出し入れする
 //       載せる器具(鉄板・フライパン・七輪)は StickBase だけでよい。載っている間は、その合言葉の器具に触れていると数える
 // 付ける所: StickTo の付いた食べ物 / FoodSpot の付いた器(臼・ボウル。中身が満の間だけ進み、満でなくなると最初の段へ) / どちらも無い物(乾杯だけ)
 // 段 = { どの器具が tool / 測り方 by / どれだけ amount }。looks は段より 1 つ多い(最初 = 生)。amount は前の段からの量
@@ -79,6 +80,7 @@ namespace com.osakishokai.vpm.foodtool
         [HideInInspector] public string[] markWords;
         [HideInInspector] public VRCPickup[] markPickups;
         [HideInInspector] public StickTo[] markItems;
+        [HideInInspector] public bool[] markPours;   // FoodPour の出てきた物(デスクトップの Use は FoodPour が受ける)
 
         /// <summary>今の段(0 = 最初)</summary>
         [System.NonSerialized] public int stage;
@@ -108,6 +110,7 @@ namespace com.osakishokai.vpm.foodtool
             n = amount == null ? 0 : amount.Length;
             if (marks == null) marks = new VRCContactSender[0];
             inside = new bool[marks.Length];
+            if (markPours == null || markPours.Length != marks.Length) markPours = new bool[marks.Length];
         }
 
         private bool Mine() { return item != null ? item._Mine() : Networking.IsOwner(gameObject); }
@@ -377,17 +380,43 @@ namespace com.osakishokai.vpm.foodtool
         {
             if (by[s] == CookBy.Time || !On(s)) return false;
             bool use = by[s] == CookBy.Move && PanHere(s);
-            for (int i = 0; i < marks.Length && !use; i++) use = markWords[i] == tool[s] && Here(markPickups[i]) && Looked(me);
+            for (int i = 0; i < marks.Length && !use; i++) use = !markPours[i] && markWords[i] == tool[s] && Here(markPickups[i]) && _Looked(me);
             if (!use) return false;
             if (by[s] == CookBy.Move) SendCustomNetworkEvent(NetworkEventTarget.All, nameof(AddHeat), s, useAmount);
             else SendCustomNetworkEvent(NetworkEventTarget.All, nameof(Hit), s);
             return true;
         }
 
-        private bool Looked(VRCPlayerApi me)
+        public Vector3 _Center() { return spot != null ? spot._Mouth() : item != null ? item.transform.position + item.transform.rotation * item.boxCenter : transform.position; }
+
+        /// <summary>from から真下へ落ちた物が、この食べ物に当たるまでの長さ(-1 = 当たらない)</summary>
+        public float _Below(Vector3 from)
+        {
+            if (spot != null)
+            {
+                Vector3 m = from - spot._Mouth();
+                return m.y < -0.03f || new Vector2(m.x, m.z).magnitude > spot.radius ? -1f : Mathf.Max(0f, m.y);
+            }
+            if (item == null || item.riding == StickTo.Gone || item.riding == StickTo.Fly) return -1f;
+            // 見た目の箱と、真下への線
+            Quaternion inv = Quaternion.Inverse(item.transform.rotation);
+            Vector3 o = inv * (from - item.transform.position) - item.boxCenter, d = inv * Vector3.down, h = item.boxHalf;
+            float near = 0f, far = 999f;
+            for (int k = 0; k < 3; k++)
+            {
+                if (Mathf.Abs(d[k]) < 0.0001f) { if (Mathf.Abs(o[k]) > h[k]) return -1f; continue; }
+                float a = (-h[k] - o[k]) / d[k], b = (h[k] - o[k]) / d[k];
+                near = Mathf.Max(near, Mathf.Min(a, b));
+                far = Mathf.Min(far, Mathf.Max(a, b));
+            }
+            return near > far ? -1f : near;
+        }
+
+        /// <summary>デスクトップの人が見ているか(2m 以内)</summary>
+        public bool _Looked(VRCPlayerApi me)
         {
             VRCPlayerApi.TrackingData h = me.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
-            Vector3 to = (spot != null ? spot._Mouth() : item != null ? item.transform.position + item.transform.rotation * item.boxCenter : transform.position) - h.position;
+            Vector3 to = _Center() - h.position;
             float r = spot != null ? spot.radius : item != null ? item.boxHalf.magnitude : 0.05f;
             Vector3 f = h.rotation * Vector3.forward;
             return to.magnitude < 2f && Vector3.Dot(f, to) > 0f && Vector3.Cross(f, to).magnitude < r + 0.02f;

@@ -21,7 +21,7 @@ namespace com.osakishokai.vpm.foodtool.editor
         public void EndPlay() { }
 
         // 調理される物: 自分の StickTo・FoodSpot と、器具の働く所(tag の合う VRCContactSender)をつなぎ、触れる範囲の Receiver を作る
-        static void Cooks(GameObject[] roots, FoodCook[] cooks)
+        static void Cooks(GameObject[] roots, FoodCook[] cooks, FoodPour[] pours)
         {
             var senders = roots.SelectMany(g => g.GetComponentsInChildren<VRCContactSender>(true)).ToArray();
             var words = new System.Collections.Generic.HashSet<string>(roots.SelectMany(g => g.GetComponentsInChildren<StickBase>(true)).Select(b => b.aikotoba).Concat(senders.SelectMany(x => x.collisionTags)));
@@ -42,6 +42,7 @@ namespace com.osakishokai.vpm.foodtool.editor
                 c.markWords = pairs.Select(q => q.w).ToArray();
                 c.markPickups = pairs.Select(q => q.x.GetComponentInParent<VRCPickup>(true)).ToArray();
                 c.markItems = pairs.Select(q => q.x.GetComponentInParent<StickTo>(true)).ToArray();
+                c.markPours = pairs.Select(q => pours.Any(o => o.work != null && q.x.transform.IsChildOf(o.work.transform))).ToArray();
                 if (pairs.Length > 0) Receiver(c, use);
                 UdonSharpEditorUtility.CopyProxyToUdon(c);
             }
@@ -127,7 +128,16 @@ namespace com.osakishokai.vpm.foodtool.editor
             var spots = roots.SelectMany(g => g.GetComponentsInChildren<FoodSpot>(true)).ToArray();
             var sticks = roots.SelectMany(g => g.GetComponentsInChildren<StickTo>(true)).ToArray();
             if (spots.Length > 0) Spots(spots, sticks);
-            if (cooks.Length > 0) Cooks(roots, cooks);
+            var pours = roots.SelectMany(g => g.GetComponentsInChildren<FoodPour>(true)).ToArray();
+            if (cooks.Length > 0) Cooks(roots, cooks, pours);
+            foreach (var o in pours)
+            {
+                var self = o.GetComponent<StickTo>();
+                if (self != null && o.when == PourWhen.Use) self.toss = false;   // Use で使う道具(下と同じ)
+                if (o.work == null || o.work == o.gameObject) { Debug.LogError("[FOODTOOL-BUILD] " + o.name + " の FoodPour の work(Contact Sender の付いた子)が無い", o); o.work = null; }
+                o.cooks = cooks.Where(c => (c.item != null || c.spot != null) && !c.transform.IsChildOf(o.transform)).ToArray();
+                UdonSharpEditorUtility.CopyProxyToUdon(o);
+            }
             if (tools.Length == 0) return;
             foreach (var t in tools)
             {

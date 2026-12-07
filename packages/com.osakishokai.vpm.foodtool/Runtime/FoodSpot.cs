@@ -275,13 +275,13 @@ namespace com.osakishokai.vpm.foodtool
 
         public override void OnPlayerJoined(VRCPlayerApi player)
         {
-            if (!changed || player == null || player.isLocal || !Networking.IsOwner(gameObject)) return;
+            if (player == null || player.isLocal) return;
             SendCustomEventDelayedSeconds(nameof(_LateSync), Random.Range(4f, 8f));
         }
 
         public void _LateSync()
         {
-            if (Networking.IsOwner(gameObject)) SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(SyncState), mask, pos, rot);
+            if (changed && Networking.IsOwner(gameObject)) SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(SyncState), mask, pos, rot);
         }
     }
 }
