@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: IceDrinkReset
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 262435246aba8344e9a4f95bc98efa4d,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 7f7c8d4185d6fd94394e219033d1eaa8,
     type: 2}
   udonAssembly: 
   assemblyError: 
@@ -21,7 +21,7 @@ MonoBehaviour:
   compiledVersion: 2
   behaviourSyncMode: 4
   hasInteractEvent: 1
-  scriptID: 1982576351844099538
+  scriptID: 7719836211580981727
   serializationData:
     SerializedFormat: 2
     SerializedBytes: 

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: DrinkModifier
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 735beb17c92619242ba1453f826b0b65,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 559b111dc4ac4e9449413a22f6af0b64,
     type: 2}
   udonAssembly: 
   assemblyError: 
@@ -21,7 +21,7 @@ MonoBehaviour:
   compiledVersion: 2
   behaviourSyncMode: 3
   hasInteractEvent: 0
-  scriptID: 9201400896826278243
+  scriptID: -4858693041335443461
   serializationData:
     SerializedFormat: 2
     SerializedBytes: 

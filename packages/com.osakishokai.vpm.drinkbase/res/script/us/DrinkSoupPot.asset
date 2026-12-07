@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: DrinkSoupPot
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 23f03894b961fa14694ace63cf4b2e54,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 154406046ea235b4f845ab1c6d401b65,
     type: 2}
   udonAssembly: 
   assemblyError: 
@@ -21,7 +21,7 @@ MonoBehaviour:
   compiledVersion: 2
   behaviourSyncMode: 1
   hasInteractEvent: 0
-  scriptID: -1009057414127505311
+  scriptID: -715875640127373059
   serializationData:
     SerializedFormat: 2
     SerializedBytes: 

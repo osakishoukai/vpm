@@ -1,7 +1,14 @@
 {
     "name": "com.osakishokai.vpm.drinkbase.editor",
     "rootNamespace": "",
-    "references": [],
+    "references": [
+        "UdonSharp.Runtime",
+        "UdonSharp.Editor",
+        "VRC.Udon",
+        "VRC.Udon.Editor",
+        "VRC.Udon.Serialization.OdinSerializer",
+        "com.osakishokai.vpm.drinkbase.us"
+    ],
     "includePlatforms": [
         "Editor"
     ],

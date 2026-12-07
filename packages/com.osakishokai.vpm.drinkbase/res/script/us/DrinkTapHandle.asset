@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: DrinkTapHandle
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 4098ee090bcd84b4dbe6b78e5e916c56,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 1f16f1d318a828540a67c408783dfe7b,
     type: 2}
   udonAssembly: 
   assemblyError: 
@@ -21,7 +21,7 @@ MonoBehaviour:
   compiledVersion: 2
   behaviourSyncMode: 1
   hasInteractEvent: 1
-  scriptID: 4591082520836296730
+  scriptID: -6057052711550402102
   serializationData:
     SerializedFormat: 2
     SerializedBytes: 

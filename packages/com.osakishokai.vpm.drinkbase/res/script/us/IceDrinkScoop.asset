@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: IceDrinkScoop
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 41fc8839493c85c44a8281aa457144df,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 1e681d1d4e14abb42a433e259981aaf3,
     type: 2}
   udonAssembly: 
   assemblyError: 
@@ -21,7 +21,7 @@ MonoBehaviour:
   compiledVersion: 2
   behaviourSyncMode: 3
   hasInteractEvent: 0
-  scriptID: 1445610803523175996
+  scriptID: -2965880878138181541
   serializationData:
     SerializedFormat: 2
     SerializedBytes: 

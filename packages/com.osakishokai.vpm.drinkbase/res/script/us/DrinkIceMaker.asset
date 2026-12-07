@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: DrinkIceMaker
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 1f8c938c9a7bf094c88d9fa669c021cf,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: cb2613c261ec08e44a3b41d6814c311f,
     type: 2}
   udonAssembly: 
   assemblyError: 
@@ -21,7 +21,7 @@ MonoBehaviour:
   compiledVersion: 2
   behaviourSyncMode: 1
   hasInteractEvent: 1
-  scriptID: 6577414155139297103
+  scriptID: -4907486271930751835
   serializationData:
     SerializedFormat: 2
     SerializedBytes: 
