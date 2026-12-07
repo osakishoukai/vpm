@@ -27,7 +27,7 @@ namespace com.osakishokai.vpm.drinkbase.editor
                     }
                 if (!depth)
                     foreach (Light l in root.GetComponentsInChildren<Light>(false))
-                        if (l.enabled && l.type == LightType.Directional && l.shadows != LightShadows.None && l.lightmapBakeType != LightmapBakeType.Baked) { depth = true; break; }
+                        if (l.enabled && l.gameObject.activeInHierarchy && l.type == LightType.Directional && l.shadows != LightShadows.None && l.lightmapBakeType != LightmapBakeType.Baked) { depth = true; break; }
             }
             if (!liquid || depth) return;
 
