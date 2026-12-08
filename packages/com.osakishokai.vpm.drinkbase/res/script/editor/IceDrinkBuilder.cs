@@ -173,6 +173,13 @@ namespace com.osakishokai.vpm.drinkbase.editor
             return mesh;
         }
 
+        /// <summary>今ある器・瓶のメッシュの壁の泡・氷の泡を、手本のグラスと同じ密度で作り直す(商品が自分の器から作ったメッシュにも使える)</summary>
+        public static void RefreshBubbles(Mesh mesh)
+        {
+            new MeshMaker().Refresh(mesh);
+            EditorUtility.SetDirty(mesh);
+        }
+
         public static Material GetBottleMaterial(DrinkPreset p, float radius, float level, float[] prof, float profTop, string key = null)
         {
             string path = $"{GenDir}/Bottle_{key ?? p.Name}.mat";
@@ -276,7 +283,7 @@ namespace com.osakishokai.vpm.drinkbase.editor
             WallBubbles(3000);
             SpaceBubbles(1200);
 
-            IceBubbles(160f * 7f / Mathf.Max(7, boxes.Count(b => b.crushed < 0.5f)));
+            IceBubbles();
 
             mesh.Clear();
             mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
@@ -361,8 +368,8 @@ namespace com.osakishokai.vpm.drinkbase.editor
                 }
             }
             SpaceBubbles(bubbles);
-            if (bubbles > 0) WallBubblesOnMesh(v, tri, iceK > 0f);
-            if (boxes.Count > 0) IceBubblesBalanced();
+            if (bubbles > 0) WallBubblesOnMesh(v, tri);
+            IceBubbles();
             AddGlass(glass);
             mesh.Clear();
             mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
@@ -498,8 +505,10 @@ namespace com.osakishokai.vpm.drinkbase.editor
             }
         }
 
-        void IceBubbles(float perArea)
+        // 氷の泡は手本のグラス(Build)も器・瓶(BuildBottle・RefreshBubbles)もここ1つ。別の数え方を作らない
+        void IceBubbles()
         {
+            float perArea = 160f * 7f / Mathf.Max(7, boxes.Count(b => b.crushed < 0.5f));
             for (int bi = 0; bi < boxes.Count; bi++)
             {
                 var b = boxes[bi];
@@ -721,7 +730,7 @@ namespace com.osakishokai.vpm.drinkbase.editor
             }
         }
 
-        void WallBubblesOnMesh(Vector3[] v, int[] tri, bool isVessel)
+        void WallBubblesOnMesh(Vector3[] v, int[] tri)
         {
             var tris = new List<(int a, int b, int c, float cum)>();
             float total = 0f, minY = 1e9f;
@@ -738,8 +747,9 @@ namespace com.osakishokai.vpm.drinkbase.editor
                 tris.Add((a, b, c, total));
             }
             if (tris.Count == 0 || total < 1e-5f) return;
-            int count = isVessel ? Mathf.Clamp(Mathf.RoundToInt(total * 140f), 450, 2200)
-                                 : Mathf.Clamp(Mathf.RoundToInt(total * 70f), 300, 1000);
+            // 面積あたりの数は手本のグラス(半径 RL の筒に WallBubbles(3000))と同じ
+            float perArea = 3000f / (Mathf.PI * 2f * IceDrinkBuilder.RL * (2.98f - IceDrinkBuilder.BASE));
+            int count = Mathf.Clamp(Mathf.RoundToInt(total * perArea), 300, 6000);
             for (int i = 0; i < count; i++)
             {
                 float target = Rnd() * total;
@@ -757,38 +767,46 @@ namespace com.osakishokai.vpm.drinkbase.editor
             }
         }
 
-        void IceBubblesBalanced()
+        // 今あるメッシュの液・氷・ガラスはそのままに、壁の泡と氷の泡だけ作り直す(外形も変えない)
+        public void Refresh(Mesh mesh)
         {
-            float cubeArea = 0f, crushedArea = 0f;
-            int cubeCnt = 0, crushedCnt = 0;
-            for (int bi = 0; bi < boxes.Count; bi++)
+            var p = mesh.vertices; var nn = mesh.normals; var t0 = mesh.triangles;
+            var a0 = new List<Vector4>(); var a1 = new List<Vector4>(); var a2 = new List<Vector4>(); var a3 = new List<Vector4>();
+            mesh.GetUVs(0, a0); mesh.GetUVs(1, a1); mesh.GetUVs(2, a2); mesh.GetUVs(3, a3);
+            var map = new int[p.Length];
+            var liqV = new List<Vector3>(); var liqMap = new int[p.Length];
+            for (int i = 0; i < p.Length; i++)
             {
-                var h = boxes[bi].h;
-                float area = 8f * (h.x * h.y + h.y * h.z + h.z * h.x);
-                if (boxes[bi].crushed < 0.5f) { cubeArea += area; cubeCnt++; }
-                else { crushedArea += area; crushedCnt++; }
-            }
-            float cubePerArea = cubeArea > 1e-4f ? Mathf.Clamp(cubeCnt * 55, 400, 1200) / cubeArea : 0f;
-            float crushedPerArea = crushedArea > 1e-4f ? Mathf.Clamp(Mathf.RoundToInt(crushedArea * 14f), 250, 800) / crushedArea : 0f;
-            for (int bi = 0; bi < boxes.Count; bi++)
-            {
-                var b = boxes[bi];
-                var h = b.h;
-                float area = 8f * (h.x * h.y + h.y * h.z + h.z * h.x);
-                float perArea = b.crushed < 0.5f ? cubePerArea : crushedPerArea;
-                int n = Mathf.Max(1, Mathf.RoundToInt(area * perArea));
-                for (int i = 0; i < n; i++)
+                int part = Mathf.RoundToInt(a1[i].x);
+                map[i] = -1; liqMap[i] = -1;
+                if (part == BUBBLE && (a3[i].x < 0.5f || a3[i].x > 1.5f)) continue;
+                map[i] = V(p[i], nn[i], a0[i], a1[i], a2[i], a3[i]);
+                if (part == LIQUID) { liqMap[i] = liqV.Count; liqV.Add(p[i]); }
+                if (part != ICE) continue;
+                if (boxes.Count > 0 && i > 0 && Mathf.RoundToInt(a1[i - 1].x) == ICE && a2[i - 1] == a2[i] && a3[i - 1] == a3[i])
                 {
-                    int ax = Mathf.Min(2, (int)(Rnd() * 3));
-                    float sg = Rnd() < 0.5f ? -1 : 1;
-                    int u = (ax + 1) % 3, v = (ax + 2) % 3;
-                    Vector3 lp = Vector3.zero;
-                    lp[ax] = sg * (h[ax] + 0.006f);
-                    lp[u] = (Rnd() * 2 - 1) * h[u] * 0.8f;
-                    lp[v] = (Rnd() * 2 - 1) * h[v] * 0.8f;
-                    Bubble(b.c + b.q * lp, 2 + b.crushed + boxRank[bi] * 0.49f, 0.016f + Mathf.Pow(Rnd(), 2.5f) * 0.05f, b.c, b.d0);
+                    var b = boxes[boxes.Count - 1]; b.v1 = pos.Count; boxes[boxes.Count - 1] = b;
+                    continue;
                 }
+                boxes.Add((a2[i], new Quaternion(a3[i].x, a3[i].y, a3[i].z, a3[i].w), new Vector3(a1[i].y, a1[i].z, a1[i].w), a2[i].w, a0[i].w, pos.Count - 1, pos.Count));
+                boxRank.Add(a0[i].y);
             }
+            var liqT = new List<int>();
+            for (int k = 0; k + 2 < t0.Length; k += 3)
+            {
+                if (map[t0[k]] < 0) continue;
+                for (int c = 0; c < 3; c++) tri.Add(map[t0[k + c]]);
+                if (liqMap[t0[k]] >= 0) for (int c = 0; c < 3; c++) liqT.Add(liqMap[t0[k + c]]);
+            }
+            WallBubblesOnMesh(liqV.ToArray(), liqT.ToArray());
+            IceBubbles();
+            var bounds = mesh.bounds;
+            mesh.Clear();
+            mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(pos); mesh.SetNormals(nrm);
+            mesh.SetUVs(0, uv0); mesh.SetUVs(1, uv1); mesh.SetUVs(2, uv2); mesh.SetUVs(3, uv3);
+            mesh.SetTriangles(tri, 0);
+            mesh.bounds = bounds;
         }
     }
 }

@@ -1,7 +1,7 @@
 {
   "name": "com.osakishokai.vpm.drinkbase",
   "displayName": "DrinkBase",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "unity": "2022.3",
   "description": "飲み物の土台(U#・シェーダー・エディタ拡張)",
   "license": "MIT",
@@ -17,5 +17,5 @@
     "Assets/Osaki/DrinkBase/res/script/us": "6a66e50d7f4548fca27cf3eafa37522c",
     "Assets/Osaki/DrinkBase/res/script/editor": "f1388831e3fb4322b175ba62bc615146"
   },
-  "url": "https://github.com/osakishoukai/vpm/releases/download/drinkbase-1.0.11/com.osakishokai.vpm.drinkbase-1.0.11.zip"
+  "url": "https://github.com/osakishoukai/vpm/releases/download/drinkbase-1.0.12/com.osakishokai.vpm.drinkbase-1.0.12.zip"
 }

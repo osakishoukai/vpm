@@ -1137,7 +1137,7 @@ namespace com.osakishokai.vpm.drinkbase.us
             }
             float avgScat = scatSum / v;
             mpb.SetFloat("_IceClear", avgScat <= 0.3f ? Mathf.Clamp01(1f - maxSig / v / 0.15f) : 0f);
-            mpb.SetFloat("_IceBubbles", iceBubblesBase * Mathf.Clamp01(spaceSum / v / 0.2f));
+            mpb.SetFloat("_IceBubbles", iceBubblesBase * Mathf.Clamp01(spaceSum / v / 0.1f));
             mpb.SetFloat("_WallBubbles", wallSum / v);
             mpb.SetFloat("_SpaceBubbles", spaceSum / v);
             hasSpace = !empty && spaceSum / v > 0.001f;
