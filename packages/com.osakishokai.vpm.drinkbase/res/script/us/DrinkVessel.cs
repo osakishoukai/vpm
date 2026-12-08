@@ -258,7 +258,14 @@ namespace com.osakishokai.vpm.drinkbase.us
         {
             if (other == null) return;
             DrinkPourer p = other.GetComponent<DrinkPourer>();
-            if (p != null) ReceivePourHeat(p.drinkId, p.rate * Time.deltaTime, p.topOnly, p.HeatOf());
+            if (p != null) ReceiveStream(p);
+        }
+
+        public void ReceiveStream(DrinkPourer p)
+        {
+            // 滴は全員の手元で当たるので、氷も手元で入れる(送らない)
+            if (p.ice && Volume() <= 1e-4f && IceAmount() <= 0.01f && AcceptsIce() && table != null && table.Has(p.drinkId)) LocalIce();
+            ReceivePourHeat(p.drinkId, p.rate * Time.deltaTime, p.topOnly, p.HeatOf());
         }
 
         private int lastPourFrame = -1, lastPourId = -1;

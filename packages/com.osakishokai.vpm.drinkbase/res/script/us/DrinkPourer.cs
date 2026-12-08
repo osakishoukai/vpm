@@ -15,6 +15,8 @@ namespace com.osakishokai.vpm.drinkbase.us
         public float rate = 0.8f;
         [Tooltip("2層の飲み物の上の層だけを注ぐ(ビールサーバーの泡)")]
         public bool topOnly;
+        [Tooltip("空の器に注ぎ始めた時、角氷も一緒に入れる(酎ハイサーバー等。氷を入れられる器だけ)")]
+        public bool ice;
 
         [System.NonSerialized] public float heat = -1f;
 

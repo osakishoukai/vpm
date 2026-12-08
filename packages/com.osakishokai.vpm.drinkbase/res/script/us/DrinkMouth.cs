@@ -23,7 +23,7 @@ namespace com.osakishokai.vpm.drinkbase.us
             if (vessel == null || other == null) return;
             DrinkPourer p = other.GetComponent<DrinkPourer>();
             if (p == null || p == vessel.pourPourer) return;
-            vessel.ReceivePourHeat(p.drinkId, p.rate * Time.deltaTime, p.topOnly, p.HeatOf());
+            vessel.ReceiveStream(p);
         }
     }
 }
