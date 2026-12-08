@@ -48,6 +48,7 @@ namespace com.osakishokai.vpm.drinkbase.us
         [Header("受け皿")]
         [Tooltip("初めとリセットの時に載っている受け皿(ソーサー・茶托)。無ければ空")]
         public DrinkSaucer homeSaucer;
+        [HideInInspector] public DrinkSaucer[] saucers;   // ワールドの全部のソーサー。ビルドと Play で DrinkSaucerProcessor が入れる
         [System.NonSerialized] public DrinkSaucer seat;
 
         [System.NonSerialized] public DrinkModifier bag;
@@ -781,7 +782,23 @@ namespace com.osakishokai.vpm.drinkbase.us
             DrinkSaucer s = FindSaucer(transform.position, 0.09f, true);
             if (s == null) return;
             float yaw = (Quaternion.Inverse(s.transform.rotation) * transform.rotation).eulerAngles.y;
-            SendCustomNetworkEvent(NetworkEventTarget.All, nameof(Net_Seat), s.transform.position, yaw);
+            SendSeat(NetworkEventTarget.All, s, yaw);
+        }
+
+        // 動いているソーサー(歩いて運ぶトレーの上)は人ごとに位置が違うので、番号で伝える。番号の無い物だけ位置で探す
+        private void SendSeat(NetworkEventTarget to, DrinkSaucer s, float yaw)
+        {
+            int n = saucers != null ? saucers.Length - 1 : -1;
+            while (n >= 0 && saucers[n] != s) n--;
+            if (n >= 0) SendCustomNetworkEvent(to, nameof(Net_SeatIndex), n, yaw);
+            else SendCustomNetworkEvent(to, nameof(Net_Seat), s.transform.position, yaw);
+        }
+
+        [NetworkCallable]
+        public void Net_SeatIndex(int n, float yaw)
+        {
+            if (saucers == null || n < 0 || n >= saucers.Length || saucers[n] == null) return;
+            SeatOn(saucers[n], yaw);
         }
 
         [NetworkCallable]
@@ -1036,7 +1053,7 @@ namespace com.osakishokai.vpm.drinkbase.us
             if (!Networking.IsOwner(gameObject)) return;
             SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(Net_State),
                 new Vector4(vL[0], vL[1], vL[2], vL[3]), new Vector4(idL[0], idL[1], idL[2], idL[3]), new Vector3(iceCubes, iceCrushed, heat));
-            if (seat != null) SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(Net_Seat), seat.transform.position, (Quaternion.Inverse(seat.transform.rotation) * transform.rotation).eulerAngles.y);
+            if (seat != null) SendSeat(NetworkEventTarget.Others, seat, (Quaternion.Inverse(seat.transform.rotation) * transform.rotation).eulerAngles.y);
             else if (homeSaucer != null) SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(Net_Unseat));
         }
 
