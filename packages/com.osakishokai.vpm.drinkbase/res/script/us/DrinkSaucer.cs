@@ -6,7 +6,8 @@ using VRC.Udon.Common.Interfaces;
 
 namespace com.osakishokai.vpm.drinkbase.us
 {
-
+    // 皿を動かす物(お盆の StickHub = 10000)の後に、載ったカップを動かす
+    [DefaultExecutionOrder(10010)]
     [UdonBehaviourSyncMode(BehaviourSyncMode.Continuous)]
     public class DrinkSaucer : UdonSharpBehaviour
     {

@@ -7,7 +7,8 @@ using VRC.Udon.Common.Interfaces;
 
 namespace com.osakishokai.vpm.drinkbase.us
 {
-
+    // 器に付いた後は PostLateUpdate で付いて行く。器を動かす物(手・DrinkSaucer・StickHub)より後に動かす
+    [DefaultExecutionOrder(10020)]
     [UdonBehaviourSyncMode(BehaviourSyncMode.Continuous)]
     public class DrinkModifier : UdonSharpBehaviour
     {
@@ -151,10 +152,6 @@ namespace com.osakishokai.vpm.drinkbase.us
             }
             if (stuck != null)
             {
-
-                Transform m = stuck.mouth != null ? stuck.mouth : stuck.transform;
-                Quaternion r = Quaternion.Euler(0f, stuck.transform.eulerAngles.y, 0f) * Quaternion.Euler(0f, 0f, stickLean);
-                transform.SetPositionAndRotation(m.position + r * stickOffset, r);
                 if (steepSeconds > 0f) stuck.Steep(Time.deltaTime / steepSeconds);
                 return;
             }
@@ -190,6 +187,14 @@ namespace com.osakishokai.vpm.drinkbase.us
                 }
             }
             if (steepSeconds > 0f) v.Steep(Time.deltaTime / steepSeconds);
+        }
+
+        // Update で動かすと、持った器はその後に手へ動くので、歩くと 1 コマ分(数 cm)器からずれて見えた
+        public override void PostLateUpdate()
+        {
+            if (stuck == null) return;
+            Quaternion r = stuck.BagRotation() * Quaternion.Euler(0f, 0f, stickLean);
+            transform.SetPositionAndRotation(stuck.BagPoint() + r * stickOffset, r);
         }
 
         /// <summary>定常状態に戻す(全員の手元で呼ばれる。vpm.reset から)</summary>

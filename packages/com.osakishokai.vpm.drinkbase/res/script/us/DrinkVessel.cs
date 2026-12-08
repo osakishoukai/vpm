@@ -62,6 +62,8 @@ namespace com.osakishokai.vpm.drinkbase.us
         public float sipAmount = 0.2f;
         [Tooltip("飲む速さ(満杯 = 1 / 秒)")]
         public float sipRate = 0.3f;
+        // 飲む・注ぐ時に泡が減る割合(1 で液と同じ割合。小さいほど泡が後に残る)
+        private const float FoamLoss = 0.55f;
 
         [Header("振る・混ぜる")]
         [Tooltip("器の加速度(なめらかにした物。m/s²)がこれを超えたら氷が鳴る・2層が混ざる")]
@@ -120,6 +122,12 @@ namespace com.osakishokai.vpm.drinkbase.us
         public GameObject refillGauge;
         [Tooltip("輪の満ちる部分(Image の fillAmount)")]
         public UnityEngine.UI.Image refillFill;
+        [Header("茶葉(急須)")]
+        [Tooltip("茶缶(DrinkTeaCaddy)を振りかけると、出るお茶が缶のお茶に変わる")]
+        public bool takesLeaves;
+        [Tooltip("茶葉を入れている間だけ外れる蓋。無ければ空")]
+        public GameObject leafLid;
+        private DrinkTeaCaddy leafFrom;
         private bool charging;
         private float chargeT;
         private bool pourOn;
@@ -290,6 +298,34 @@ namespace com.osakishokai.vpm.drinkbase.us
             dirtyVisual = true;
         }
 
+        public bool IsOnly(int id)
+        {
+            for (int k = 0; k < nL; k++) if (idL[k] != id) return false;
+            return nL > 0;
+        }
+
+        /// <summary>茶葉を振りかけられた(全員の手元)。中身のお茶が変わる。温かさは変わらない</summary>
+        [NetworkCallable(10)]
+        public void Net_Leaves(int id)
+        {
+            if (!takesLeaves) return;
+            ApplyModifier(id, false);
+            if (logger != null) logger.Log("vessel=" + name + " leaves id=" + id);
+        }
+
+        public void OpenForLeaves(DrinkTeaCaddy c) { leafFrom = c; if (leafLid != null) leafLid.SetActive(false); }
+        public void CloseForLeaves(DrinkTeaCaddy c) { if (leafFrom != c) return; leafFrom = null; if (leafLid != null) leafLid.SetActive(true); }
+
+        // 器に付いたティーバッグの場所: 立てた時の水面の高さの、器の軸の上(器を傾けても揺らしても器からずれない)
+        private float bagVol = -1f, bagY;
+        public Vector3 BagPoint()
+        {
+            if (drinkRenderer == null) return transform.position;
+            if (bagVol != visVol) { bagVol = visVol; bagY = visVol > 1e-4f ? Mathf.Clamp(SolvePlane(visVol, Vector3.up), bottom, rimY) : bottom; }
+            return drinkRenderer.transform.TransformPoint(new Vector3(0f, bagY, 0f));
+        }
+        public Quaternion BagRotation() { return drinkRenderer != null ? drinkRenderer.transform.rotation : transform.rotation; }
+
         public void Steep(float d)
         {
             if (brew >= 1f || Volume() <= 1e-4f) return;
@@ -356,13 +392,33 @@ namespace com.osakishokai.vpm.drinkbase.us
             float before = Volume();
             if (before > 1e-5f) sweet *= Mathf.Clamp01((before - d) / before);
 
-            for (int k = nL - 1; k >= 0 && d > 0f; k--)
+            // 泡(ビール)は後に残る: 下の液から減り、泡は割合より少なく(FoamLoss 倍)減る。液が無くなってから泡が減る
+            int t = nL - 1;
+            if (t > 0 && table != null && table.FoamOf(idL[t]))
+            {
+                float liq = 0f;
+                for (int k = 0; k < t; k++) liq += vL[k];
+                float f = Mathf.Min(vL[t], Mathf.Max(d * FoamLoss * vL[t] / (vL[t] + liq), d - liq));
+                vL[t] -= f; d -= f; t--;
+            }
+            for (int k = t; k >= 0 && d > 0f; k--)
             {
                 float u = Mathf.Min(vL[k], d);
                 vL[k] -= u; d -= u;
             }
-            while (nL > 0 && vL[nL - 1] <= 1e-4f) { vL[nL - 1] = 0f; idL[nL - 1] = -1; nL--; }
+            for (int k = nL - 1; k >= 0; k--) if (vL[k] <= 1e-4f) DropLayer(k);
             if (nL == 0) { iceCubes = 0f; iceCrushed = 0f; sweet = 0f; heat = 0f; }
+        }
+
+        private void DropLayer(int k)
+        {
+            for (int i = k; i < nL - 1; i++)
+            {
+                vL[i] = vL[i + 1]; idL[i] = idL[i + 1]; sigL[i] = sigL[i + 1];
+                scatL[i] = scatL[i + 1]; wallL[i] = wallL[i + 1]; spaceL[i] = spaceL[i + 1];
+            }
+            nL--;
+            vL[nL] = 0f; idL[nL] = -1;
         }
 
         private void MixDown(float m)
@@ -1130,8 +1186,11 @@ namespace com.osakishokai.vpm.drinkbase.us
                 Vector3 s1 = sigL[one]; float c1 = scatL[one];
                 mpb.SetVector("_Sigma", s1); mpb.SetFloat("_Scat", c1);
                 mpb.SetVector("_SigmaB", s1); mpb.SetFloat("_ScatB", c1);
-                mpb.SetFloat("_TwoLayer", 0f);
-                mpb.SetFloat("_Foam", 0f);
+                // 泡だけが残った時も泡として描く(境を底より下に置いた 2 層)
+                bool foamOnly = !empty && table != null && table.FoamOf(idL[one]);
+                mpb.SetFloat("_TwoLayer", foamOnly ? 1f : 0f);
+                mpb.SetFloat("_Foam", foamOnly ? 1f : 0f);
+                if (foamOnly) { mpb.SetFloat("_GradLo", -0.12f); mpb.SetFloat("_GradHi", -0.06f); }
                 mpb.SetFloat("_LCount", 0f);
             }
             mpb.SetFloat("_Art", table != null ? table.SurfOf(TopId()) : 0f);
