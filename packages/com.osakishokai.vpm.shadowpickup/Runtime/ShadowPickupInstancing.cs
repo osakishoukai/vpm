@@ -38,6 +38,10 @@ namespace com.osakishokai.vpm.shadowpickup
         [Tooltip("Prefab-root-relative matrix for each DMI render part.")]
         public Matrix4x4[] partRelativeMatrices;
 
+        [Header("Baked light probes")]
+        [Tooltip("Light probe at each logical instance (8 blocks of instanceCount: SHAr SHAg SHAb SHBr SHBg SHBb SHC occlusion). Empty = draw with the scene ambient.")]
+        public Vector4[] probeValues;
+
         [Header("Variant configuration")]
         [Tooltip("Variant / flavor ID for each logical instance.")]
         public byte[] variantIds;
@@ -52,6 +56,7 @@ namespace com.osakishokai.vpm.shadowpickup
         private int[] drawCounts;
         private int[] drawParts;
         private MaterialPropertyBlock[] drawBlocks;
+        private bool useProbes;
         private int batchesPerPart;
         private int partCount;
         private int[] hiddenIndicesCache;
@@ -525,6 +530,9 @@ namespace com.osakishokai.vpm.shadowpickup
             drawCounts = new int[totalDrawBatches];
             drawParts = new int[totalDrawBatches];
             drawBlocks = new MaterialPropertyBlock[totalDrawBatches];
+            // DrawMeshInstanced does not sample light probes by itself: without these the shadow is lit by the sky
+            // while the real pickup is lit by the room, and the colour jumps when it is picked up.
+            useProbes = probeValues != null && probeValues.Length == instanceCount * 8;
             hiddenMatrix = Matrix4x4.TRS(new Vector3(0f, -99999f, 0f), Quaternion.identity, Vector3.zero);
 
             for (int p = 0; p < partCount; p++)
@@ -553,10 +561,29 @@ namespace com.osakishokai.vpm.shadowpickup
                     {
                         drawBlocks[draw].SetFloatArray("_VariantID", variantFloats);
                     }
+
+                    if (useProbes)
+                    {
+                        SetProbeArray(drawBlocks[draw], "unity_SHAr", 0, b, count);
+                        SetProbeArray(drawBlocks[draw], "unity_SHAg", 1, b, count);
+                        SetProbeArray(drawBlocks[draw], "unity_SHAb", 2, b, count);
+                        SetProbeArray(drawBlocks[draw], "unity_SHBr", 3, b, count);
+                        SetProbeArray(drawBlocks[draw], "unity_SHBg", 4, b, count);
+                        SetProbeArray(drawBlocks[draw], "unity_SHBb", 5, b, count);
+                        SetProbeArray(drawBlocks[draw], "unity_SHC", 6, b, count);
+                        SetProbeArray(drawBlocks[draw], "unity_ProbesOcclusion", 7, b, count);
+                    }
                 }
             }
 
             hiddenIndicesCache = null;
+        }
+
+        private void SetProbeArray(MaterialPropertyBlock block, string property, int kind, int batch, int count)
+        {
+            Vector4[] values = new Vector4[count];
+            System.Array.Copy(probeValues, kind * instanceCount + batch * 1023, values, 0, count);
+            block.SetVectorArray(property, values);
         }
 
         private void SetMatrixHidden(int index, bool hidden)
@@ -612,7 +639,11 @@ namespace com.osakishokai.vpm.shadowpickup
                 if (drawCounts[d] <= 0) continue;
                 int p = drawParts[d];
                 if (p < 0 || p >= meshes.Length || meshes[p] == null || materials[p] == null) continue;
-                VRCGraphics.DrawMeshInstanced(meshes[p], submeshIndices[p], materials[p], drawBatches[d], drawCounts[d], drawBlocks[d]);
+                if (useProbes)
+                    VRCGraphics.DrawMeshInstanced(meshes[p], submeshIndices[p], materials[p], drawBatches[d], drawCounts[d], drawBlocks[d],
+                        UnityEngine.Rendering.ShadowCastingMode.On, true, 0, null, UnityEngine.Rendering.LightProbeUsage.CustomProvided);
+                else
+                    VRCGraphics.DrawMeshInstanced(meshes[p], submeshIndices[p], materials[p], drawBatches[d], drawCounts[d], drawBlocks[d]);
             }
         }
     }

@@ -654,6 +654,37 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             group.desktopLocalBoundsExtents = (desktopMax - desktopMin) * 0.5f;
         }
 
+        private static readonly string[] ProbeShProperties =
+            { "unity_SHAr", "unity_SHAg", "unity_SHAb", "unity_SHBr", "unity_SHBg", "unity_SHBb", "unity_SHC" };
+
+        /// <summary>
+        /// Light probes at each instance, for ShadowPickupInstancing.probeValues. Udon cannot read light probes, so they are read here.
+        /// Empty when the scene has no probes or the real pickup does not use them (both are then lit by the scene ambient).
+        /// </summary>
+        private static Vector4[] BakeProbeValues(GameObject real, Vector3[] centers)
+        {
+            LightProbes probes = LightmapSettings.lightProbes;
+            if (probes == null || probes.count == 0 || centers.Length == 0 ||
+                !real.GetComponentsInChildren<MeshRenderer>(true).Any(r => r.lightProbeUsage != UnityEngine.Rendering.LightProbeUsage.Off))
+            {
+                return new Vector4[0];
+            }
+
+            int count = centers.Length;
+            var sh = new UnityEngine.Rendering.SphericalHarmonicsL2[count];
+            var occlusion = new Vector4[count];
+            LightProbes.CalculateInterpolatedLightAndOcclusionProbes(centers, sh, occlusion);
+
+            // MaterialPropertyBlock arrays hold at most 1023 elements (a pool holds no more than that).
+            var block = new MaterialPropertyBlock();
+            block.CopySHCoefficientArraysFrom(sh);
+            var values = new Vector4[count * 8];
+            for (int k = 0; k < ProbeShProperties.Length; k++)
+                Array.Copy(block.GetVectorArray(ProbeShProperties[k]), 0, values, k * count, count);
+            Array.Copy(occlusion, 0, values, 7 * count, count);
+            return values;
+        }
+
         private static void BuildVirtualizedGroup(Scene scene, Transform generatedRoot, Group group, Vector3 poolBase, ShadowPickupBakeMode mode, int clusterIndex = -1)
         {
             string shortGuid = string.IsNullOrEmpty(group.guid) ? "noguid" : group.guid.Substring(0, Mathf.Min(8, group.guid.Length));
@@ -695,6 +726,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             instancing.instanceRootMatrices = rootMatrices;
             instancing.desktopBoundsCenters = desktopBoundsCenters;
             instancing.desktopBoundsExtents = desktopBoundsExtents;
+            instancing.probeValues = BakeProbeValues(group.realPrefab != null ? group.realPrefab : group.prefab, desktopBoundsCenters);
             instancing.partRelativeMatrices = group.parts.Select(p => p.relativeToPrefabRoot).ToArray();
             instancing.variantIds = group.sources.Select(s => s.marker != null ? s.marker.variantID : (byte)0).ToArray();
 
