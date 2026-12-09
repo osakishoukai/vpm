@@ -423,6 +423,24 @@
           },
           "url": "https://github.com/osakishoukai/vpm/releases/download/glass-1.5.2/com.osakishokai.vpm.glass-1.5.2.zip",
           "zipSHA256": "dd547a2824c6cf18f7ce59a12624949c5dbb07a172175662cac12361b13a462f"
+        },
+        "1.5.3": {
+          "name": "com.osakishokai.vpm.glass",
+          "displayName": "Osaki Glass",
+          "version": "1.5.3",
+          "unity": "2022.3",
+          "description": "ガラスのシェーダー",
+          "license": "MIT",
+          "author": {
+            "name": "Osaki Shoukai",
+            "url": "https://osakishoukai.github.io/"
+          },
+          "vpmDependencies": {
+            "com.vrchat.worlds": ">=3.10.6",
+            "com.osakishokai.vpm.build": "^1.0.0"
+          },
+          "url": "https://github.com/osakishoukai/vpm/releases/download/glass-1.5.3/com.osakishokai.vpm.glass-1.5.3.zip",
+          "zipSHA256": "a2dd2e1b65eec1688090c9775b0e9cec48b7fbf5e44df70e802ba54ac12d39b8"
         }
       }
     },
