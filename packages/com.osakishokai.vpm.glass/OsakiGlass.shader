@@ -171,8 +171,16 @@ Shader "Osaki/VPM/Glass"
                 half3 worldViewRight = normalize(cross(v, worldViewUp));
                 half2 mcUV = half2(dot(worldViewRight, n), dot(worldViewUp, n)) * 0.5h + 0.5h;
                 // MatCap は丸いガラス(コップ・瓶)の照り。平らな板(窓・戸)では面の向きが一様で一面の膜になるので、
-                // 曲がり具合(法線の変わり方 ÷ 位置の変わり方 = 1/半径)で弱める。半径 1m 以下の曲面は今のまま、平らな面は 0(1.3.0)
-                half curv = saturate(length(fwidth(i.worldNormal)) / max(length(fwidth(i.worldPos)), 1e-5));
+                // 曲がり具合(法線の変わり方 ÷ 位置の変わり方 = 1/半径)で弱める。半径 1m 以下の曲面は今のまま、平らな面は 0。
+                // 画面の縦横の差分を面の上の向きに直し、一番強く曲がる向きの値を取る(見る角度・三角形の向きで値が変わり縞にならない。1.5.2)
+                float3 px = ddx(i.worldPos), py = ddy(i.worldPos);
+                float3 nx = ddx((float3)i.worldNormal), ny = ddy((float3)i.worldNormal);
+                float ga = dot(px, px), gb = dot(px, py), gc = dot(py, py);
+                float ne = dot(nx, nx), nf = dot(nx, ny), ng = dot(ny, ny);
+                float gdet = max(ga * gc - gb * gb, 1e-20);
+                float ktr = (gc * ne - 2 * gb * nf + ga * ng) / gdet;
+                float kdet = max(ne * ng - nf * nf, 0) / gdet;
+                half curv = saturate(sqrt(0.5 * (ktr + sqrt(max(ktr * ktr - 4 * kdet, 0)))));
                 half3 matcap = tex2D(_MatCap, mcUV).rgb * _MatCapStrength * curv;
 
                 // すりの白い膜: 表と裏の両方の光で光る
