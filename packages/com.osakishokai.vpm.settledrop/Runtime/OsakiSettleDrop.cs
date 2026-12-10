@@ -6,6 +6,8 @@
 //     見えない BoxCollider を層 17(Walkthrough)で置く(人はすり抜け、物だけ載る)。
 // 寝かせて置く物(煙草・ペン等)には付けない(必ず立てる)。
 // 自分の子のコライダー(盆の上の床など)は面にしない(飛ばしてその下を探す)。
+// ギミックリセット(vpm.reset)では、持ち主の手元で手から離して VRCObjectSync の初めの位置へ戻す(_ToRest)。
+//   同じ物に _ToRest を持つ大崎商会の U# が他にあれば、そちらが戻す(リセットはこの部品を呼ばない)。
 using UdonSharp;
 using UnityEngine;
 using VRC.SDKBase;
@@ -40,6 +42,16 @@ namespace com.osakishokai.vpm.settledrop
         {
             // 放した直後の 1 フレームは VRChat が手の位置を書くので、次のフレームで置く
             SendCustomEventDelayedFrames(nameof(_Settle), 1);
+        }
+
+        /// <summary>定常状態に戻す(全員の手元で呼ばれる。vpm.reset から)。持ち主だけが戻す</summary>
+        public void _ToRest()
+        {
+            if (!Networking.IsOwner(gameObject)) return;
+            VRCPickup pu = (VRCPickup)GetComponent(typeof(VRCPickup));
+            if (pu != null && pu.IsHeld) pu.Drop();
+            VRCObjectSync os = (VRCObjectSync)GetComponent(typeof(VRCObjectSync));
+            if (os != null) os.Respawn();
         }
 
         public void _Settle()
