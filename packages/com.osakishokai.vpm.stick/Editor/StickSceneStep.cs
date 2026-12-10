@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UdonSharpEditor;
 using UnityEditor;
+using Unity.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using VRC.SDK3.Components;
@@ -124,19 +125,22 @@ namespace com.osakishokai.vpm.stick.editor
                 Mesh m = r is SkinnedMeshRenderer s ? s.sharedMesh : r is MeshRenderer ? r.GetComponent<MeshFilter>()?.sharedMesh : null;
                 if (m == null) continue;
                 Vector3 L(Vector3 v) => inv * (r.transform.TransformPoint(v) - root.transform.position);
-                if (!m.isReadable)
+                // Read/Write の無い FBX も、エディタでは MeshData で読める(箱で代えると、へこんだ盆の面が縁の高さになる)
+                Vector3[] vs; int[] ts;
+                using (var arr = Mesh.AcquireReadOnlyMeshData(m))
                 {
-                    // 読めないメッシュは箱で代える(面は上の面)
-                    Bounds b = m.bounds; Vector3 a = b.min, c = b.max;
-                    var p = new Vector3[8];
-                    for (int i = 0; i < 8; i++) p[i] = L(new Vector3((i & 1) == 0 ? a.x : c.x, (i & 2) == 0 ? a.y : c.y, (i & 4) == 0 ? a.z : c.z));
-                    int[] q = { 0, 1, 3, 0, 3, 2, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 3, 7, 1, 7, 5 };
-                    for (int i = 0; i < q.Length; i += 3) list.Add(new[] { p[q[i]], p[q[i + 1]], p[q[i + 2]] });
-                    continue;
+                    var d = arr[0];
+                    using (var nv = new NativeArray<Vector3>(d.vertexCount, Allocator.Temp)) { d.GetVertices(nv); vs = nv.Select(L).ToArray(); }
+                    var idx = new List<int>();
+                    for (int k = 0; k < d.subMeshCount; k++)
+                    {
+                        var sm = d.GetSubMesh(k);
+                        if (sm.topology != MeshTopology.Triangles) continue;
+                        using (var ni = new NativeArray<int>(sm.indexCount, Allocator.Temp)) { d.GetIndices(ni, k); idx.AddRange(ni); }
+                    }
+                    ts = idx.ToArray();
                 }
-                var vs = m.vertices.Select(L).ToArray();
-                var ts = m.triangles;
-                for (int i = 0; i < ts.Length; i += 3) list.Add(new[] { vs[ts[i]], vs[ts[i + 1]], vs[ts[i + 2]] });
+                for (int i = 0; i + 2 < ts.Length; i += 3) list.Add(new[] { vs[ts[i]], vs[ts[i + 1]], vs[ts[i + 2]] });
             }
             return list;
         }
