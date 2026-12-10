@@ -125,9 +125,20 @@ namespace com.osakishokai.vpm.stick.editor
                 Mesh m = r is SkinnedMeshRenderer s ? s.sharedMesh : r is MeshRenderer ? r.GetComponent<MeshFilter>()?.sharedMesh : null;
                 if (m == null) continue;
                 Vector3 L(Vector3 v) => inv * (r.transform.TransformPoint(v) - root.transform.position);
-                // Read/Write の無い FBX も、エディタでは MeshData で読める(箱で代えると、へこんだ盆の面が縁の高さになる)
+                // Read/Write の無い FBX は、VRChat のビルドの中では読めない(InvalidOperationException)。読める写しを作って読む
+                // (箱で代えると、へこんだ盆の面が縁の高さになる。OsakiGlassSmoothStep と同じ手)
+                Mesh src = m;
+                if (!m.isReadable)
+                {
+                    src = Object.Instantiate(m);
+                    var so = new SerializedObject(src);
+                    so.FindProperty("m_IsReadable").boolValue = true;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
                 Vector3[] vs; int[] ts;
-                using (var arr = Mesh.AcquireReadOnlyMeshData(m))
+                try
+                {
+                using (var arr = Mesh.AcquireReadOnlyMeshData(src))
                 {
                     var d = arr[0];
                     using (var nv = new NativeArray<Vector3>(d.vertexCount, Allocator.Temp)) { d.GetVertices(nv); vs = nv.Select(L).ToArray(); }
@@ -140,6 +151,8 @@ namespace com.osakishokai.vpm.stick.editor
                     }
                     ts = idx.ToArray();
                 }
+                }
+                finally { if (src != m) Object.DestroyImmediate(src); }
                 for (int i = 0; i + 2 < ts.Length; i += 3) list.Add(new[] { vs[ts[i]], vs[ts[i + 1]], vs[ts[i + 2]] });
             }
             return list;

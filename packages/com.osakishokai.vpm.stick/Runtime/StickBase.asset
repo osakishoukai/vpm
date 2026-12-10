@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: StickBase
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 843e1ec95754c2b4da5927c32d52b986,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 58a90a6c1a5bd7042ae2a0aeb8ab570e,
     type: 2}
   udonAssembly: 
   assemblyError: 
