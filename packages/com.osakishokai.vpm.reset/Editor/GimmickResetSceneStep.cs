@@ -30,6 +30,8 @@ namespace com.osakishokai.vpm.reset.editor
             var resets = roots.SelectMany(g => g.GetComponentsInChildren<GimmickReset>(true)).ToArray();
             if (resets.Length == 0) return;
             var all = roots.SelectMany(g => g.GetComponentsInChildren<UdonSharpBehaviour>(true)).Where(Rests).ToArray();
+            // 置き落ち(OsakiSettleDrop)の戻し(手から離して初めの位置へ)は、同じ物に戻す U# が他に無い時だけ。他があれば、そちらの戻し方(StickTo の置き場など)に任せる
+            all = all.Where(u => u.GetType().Name != "OsakiSettleDrop" || !all.Any(o => o != u && o.gameObject == u.gameObject)).ToArray();
             foreach (var r in resets)
             {
                 r.targets = all.Where(u => r.exclude == null || !r.exclude.Any(x => x != null && u.transform.IsChildOf(x.transform))).ToArray();
