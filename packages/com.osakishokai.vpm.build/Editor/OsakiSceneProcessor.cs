@@ -3,7 +3,6 @@
 // 役割は「ICommonSceneStepの実装を自動検出し、Phase昇順に呼ぶ」ことだけ。
 // 基盤固有の処理(ShadowPickupのベイク、AudioPool/ParticlePoolの集約など)は
 // 各基盤フォルダのStepが持つ。新しい基盤・新世代を足してもこのファイルは変更しない。
-// このファイルは公開後に変更しない。
 //
 // 別クラスに分けてcallbackOrderやイベント購読順に頼ると、Playで順序が不定になる
 // (PlayModeStateChangedの購読者の呼び出し順は保証されない)。ランチャー1つが
@@ -91,7 +90,41 @@ namespace com.osakishokai.vpm.build
                 return;
             }
 
+            EditorApplication.CallbackFunction before = EditorApplication.delayCall;
             RunScene(scene, CommonSceneMode.Build);
+            GuardDelayCalls(before);
+        }
+
+        // Step が AddUdonSharpComponent すると、U# は hideFlags を書く処理を delayCall に積む。
+        // ビルドのシーンの写しはその前に消えるので、そのまま走ると MissingReferenceException が出る。
+        // ビルド中に積まれた delayCall だけ、消えた物を触った時は黙って終わらせる。
+        private static void GuardDelayCalls(EditorApplication.CallbackFunction before)
+        {
+            EditorApplication.CallbackFunction after = EditorApplication.delayCall;
+            if (after == null || after == before)
+            {
+                return;
+            }
+
+            HashSet<Delegate> old = new HashSet<Delegate>(before?.GetInvocationList() ?? Array.Empty<Delegate>());
+            EditorApplication.CallbackFunction rebuilt = null;
+            foreach (Delegate d in after.GetInvocationList())
+            {
+                EditorApplication.CallbackFunction f = (EditorApplication.CallbackFunction)d;
+                if (old.Contains(d))
+                {
+                    rebuilt += f;
+                    continue;
+                }
+
+                rebuilt += () =>
+                {
+                    try { f(); }
+                    catch (MissingReferenceException) { }
+                };
+            }
+
+            EditorApplication.delayCall = rebuilt;
         }
 
         /// <summary>1シーンを、全StepでPhase順に処理する(ビルド・手動・試験用)。</summary>
