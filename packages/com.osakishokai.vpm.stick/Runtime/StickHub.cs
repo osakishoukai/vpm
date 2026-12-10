@@ -33,12 +33,18 @@ namespace com.osakishokai.vpm.stick
         private float[] ownedSince;
         private int tick;
         private bool inited;
+        private int[] floaters;
 
         void Start()
         {
             Init();
-            for (int i = 0; i < items.Length; i++) if (items[i] != null) items[i]._Init();
-            SendCustomEventDelayedSeconds(nameof(_TidyTick), 5f);
+            int nf = 0;
+            int[] f = new int[items.Length];
+            for (int i = 0; i < items.Length; i++) if (items[i] != null) { items[i]._Init(); if (items[i].floatSeconds > 0f) { f[nf] = i; nf++; } }
+            // 片付けの見回りは floatSeconds のある物だけ(全部 0 の置き場が何千個あっても 5 秒ごとの輪が重くならない)
+            floaters = new int[nf];
+            System.Array.Copy(f, floaters, nf);
+            if (nf > 0) SendCustomEventDelayedSeconds(nameof(_TidyTick), 5f);
         }
 
         /// <summary>物 item と、その上に載っている物を全部、元の場所へ戻す</summary>
@@ -58,10 +64,7 @@ namespace com.osakishokai.vpm.stick
         public void _TidyTick()
         {
             SendCustomEventDelayedSeconds(nameof(_TidyTick), 5f);
-            for (int i = 0; i < items.Length; i++)
-            {
-                if (items[i] != null && items[i].floatSeconds > 0f) items[i]._Tidy();
-            }
+            for (int k = 0; k < floaters.Length; k++) items[floaters[k]]._Tidy();
         }
 
         // 遅れて来た人へ: 4 秒後から約 4 秒かけて、動いた物を順に配り直す。動いたかは配る時に見る(入った時に決めると、その人の読み込み中の最初の 1 回が届かない)
