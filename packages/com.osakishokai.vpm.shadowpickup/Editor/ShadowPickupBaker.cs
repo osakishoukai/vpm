@@ -230,6 +230,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             public GameObject prefab;
             public GameObject realPrefab;
             public float returnDelay = ShadowPickupPool.ReturnDelay;
+            public bool keepPlaced;
             public int realCount = ShadowPickupPool.Capacity;
             public List<SourceInstance> sources = new List<SourceInstance>();
             public List<RenderPart> parts = new List<RenderPart>();
@@ -416,6 +417,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
                             desktopLocalBoundsCenter = group.desktopLocalBoundsCenter,
                             desktopLocalBoundsExtents = group.desktopLocalBoundsExtents,
                             returnDelay = group.returnDelay,
+                            keepPlaced = group.keepPlaced,
                             realCount = group.realCount
                         };
 
@@ -531,6 +533,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
                         prefab = prefab,
                         realPrefab = realPrefab,
                         returnDelay = rootMarker != null ? rootMarker.returnDelay : ShadowPickupPool.ReturnDelay,
+                        keepPlaced = rootMarker != null && rootMarker.keepPlaced,
                         realCount = rootMarker != null ? Mathf.Clamp(rootMarker.realCount, 1, ShadowPickupPool.MaxCapacity) : ShadowPickupPool.Capacity
                     };
                     byGroupKey.Add(groupKey, group);
@@ -598,6 +601,21 @@ namespace com.osakishokai.vpm.shadowpickup.editor
                 throw new BuildFailedException("ShadowPickup requires at least one Collider in the Real Pickup Prefab hierarchy: " + AssetDatabase.GetAssetPath(targetPrefab));
         }
 
+        // 描く subshader(0 番)のどれかのパスに INSTANCING_ON があるか。シェーダー全体の keywordSpace・ShaderUtil.HasInstancing は
+        // Fallback の分まで数えるので、Toon Standard(本体に instancing が無く、Fallback の Mobile/Diffuse にある)を対応と読む
+        private static bool ShaderHasInstancing(Shader shader)
+        {
+            ShaderData data = ShaderUtil.GetShaderData(shader);
+            if (data == null || data.SubshaderCount == 0) return false;
+            ShaderData.Subshader sub = data.GetSubshader(0);
+            for (int p = 0; p < sub.PassCount; p++)
+            {
+                var keywords = ShaderUtil.GetPassKeywords(shader, new UnityEngine.Rendering.PassIdentifier(0, (uint)p), UnityEditor.Rendering.ShaderType.Vertex);
+                if (keywords.Any(k => k.name == "INSTANCING_ON")) return true;
+            }
+            return false;
+        }
+
         private static void AnalyzePrefab(Group group)
         {
             group.parts.Clear();
@@ -632,6 +650,10 @@ namespace com.osakishokai.vpm.shadowpickup.editor
                         throw new BuildFailedException("Null Material in ShadowPickup Prefab: " + group.prefabPath + " / " + RelativePath(renderer.transform, prefabRoot));
                     if (!mat.enableInstancing)
                         throw new BuildFailedException("Material must have Enable GPU Instancing ON for ShadowPickup: " + AssetDatabase.GetAssetPath(mat) + " (Prefab: " + group.prefabPath + ")");
+                    // enableInstancing が ON でも、shader に instancing の variant が無いと DrawMeshInstanced は何も描かない(影が消える)
+                    if (mat.shader == null || !ShaderHasInstancing(mat.shader))
+                        throw new BuildFailedException("Shader has no GPU instancing variant (#pragma multi_compile_instancing), so ShadowPickup shadows would be invisible: "
+                            + (mat.shader != null ? mat.shader.name : "null") + " on " + AssetDatabase.GetAssetPath(mat) + " (Prefab: " + group.prefabPath + ")");
 
                     // Unity renders extra materials using the last submesh when a
                     // Renderer has more materials than submeshes. Mirror that here.
@@ -737,7 +759,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             for (int i = 0; i < slots.Length; i++)
             {
                 Vector3 poolPosition = poolBase + new Vector3((i % 4) * SlotSpacing, 0f, (i / 4) * SlotSpacing);
-                slots[i] = CreateRealSlot(scene, groupRoot.transform, group.realPrefab != null ? group.realPrefab : group.prefab, pool, i, poolPosition, group.returnDelay);
+                slots[i] = CreateRealSlot(scene, groupRoot.transform, group.realPrefab != null ? group.realPrefab : group.prefab, pool, i, poolPosition, group.returnDelay, group.keepPlaced);
             }
             pool.slots = slots;
 
@@ -775,7 +797,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             groupRoot.SetActive(true);
         }
 
-        private static ShadowPickupSlot CreateRealSlot(Scene scene, Transform parent, GameObject prefab, ShadowPickupPool pool, int slotIndex, Vector3 poolPosition, float returnDelay)
+        private static ShadowPickupSlot CreateRealSlot(Scene scene, Transform parent, GameObject prefab, ShadowPickupPool pool, int slotIndex, Vector3 poolPosition, float returnDelay, bool keepPlaced)
         {
             GameObject go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
             if (go == null) throw new BuildFailedException("Failed to instantiate ShadowPickup real prefab: " + AssetDatabase.GetAssetPath(prefab));
@@ -837,6 +859,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             slot.poolRotation = Quaternion.identity;
             slot.poolScale = go.transform.localScale;
             slot.returnDelay = returnDelay;
+            slot.keepPlaced = keepPlaced;
 
             UdonSharpEditorUtility.CopyProxyToUdon(slot);
             go.SetActive(true);
@@ -1064,6 +1087,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             EditorGUILayout.PropertyField(serializedObject.FindProperty("realPrefab"), new GUIContent("Real Prefab", "Dedicated real pickup prefab instantiated for pool slots. If empty, this prefab itself is used as the real slot."));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("variantID"), new GUIContent("Variant ID", "Variant / flavor ID (0..15) used for 4x4 atlas rendering."));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("returnDelay"), new GUIContent("Return Delay", "Seconds after a drop until the real pickup returns to its shadow (per group; the authoring prefab root's value is used)."));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("keepPlaced"), new GUIContent("Keep Placed", "Placed items stay until ShadowPickupSlot._ReturnNow() sends them home (no timed return; an item whose owner left also stays). Per group."));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("realCount"), new GUIContent("Real Count", "How many of this group can be held at once, all players together (per group; the authoring prefab root's value is used). Groups of this many or fewer stay ordinary pickups."));
             serializedObject.ApplyModifiedProperties();
 

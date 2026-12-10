@@ -42,6 +42,8 @@ namespace com.osakishokai.vpm.shadowpickup
         public Vector3 poolScale = Vector3.one;
         // Seconds after a drop until the slot returns to its shadow. Baked from ShadowPickup.returnDelay of the group.
         public float returnDelay = ShadowPickupPool.ReturnDelay;
+        // Baked from ShadowPickup.keepPlaced: a dropped item stays (no timed return, an orphan stays too) until _ReturnNow().
+        public bool keepPlaced;
 
         // Read by the pool every frame to decide whether this slot needs a per-frame tick (localIndex >= 0) or only the idle scan.
         // A public field read is far cheaper than a cross-behaviour call; all writes stay in this class.
@@ -341,7 +343,7 @@ namespace com.osakishokai.vpm.shadowpickup
             {
                 // Only the physical ObjectSync owner performs the five-second
                 // automatic return. Everyone else simply observes ObjectSync.
-                if (!Networking.IsOwner(gameObject) || returnRequested || droppedAt < 0f) return;
+                if (keepPlaced || !Networking.IsOwner(gameObject) || returnRequested || droppedAt < 0f) return;
                 if (Time.time - droppedAt >= returnDelay) BeginReturn();
                 return;
             }
@@ -733,6 +735,27 @@ namespace com.osakishokai.vpm.shadowpickup
                 (pickup != null && pickup.IsHeld) || localIndex >= 0) return;
 
             localIndex = pool.PublicIndexAt(slot);
+            committed = true;
+            // keepPlaced: the new owner adopts the placed item where it stands (it goes home only by _ReturnNow).
+            if (keepPlaced) return;
+            BeginReturn();
+        }
+
+        /// <summary>
+        /// Sends this Real home to its Shadow now (e.g. a "tidy up" button). Only the ObjectSync
+        /// owner acts, so it is safe to call on every client (SendCustomNetworkEvent to all, then
+        /// call this on each slot). Does nothing when the slot is already in the pool.
+        /// </summary>
+        public void _ReturnNow()
+        {
+            if (pool == null || !Networking.IsOwner(gameObject) || returnRequested) return;
+            if (localIndex < 0)
+            {
+                int publicIndex = pool.PublicIndexAt(slot);
+                if (publicIndex == ShadowPickupPool.EmptyIndex) return;
+                localIndex = publicIndex;
+            }
+            if (reservationState == ReservationRequestingOwner) { CancelPendingOwnershipRequest(); return; }
             committed = true;
             BeginReturn();
         }

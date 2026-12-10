@@ -25,6 +25,9 @@ namespace com.osakishokai.vpm.shadowpickup
         [Min(0f)]
         public float returnDelay = ShadowPickupPool.ReturnDelay;
 
+        [Tooltip("Placed items stay where they were dropped (no timed return, and an item whose owner left also stays). Send them home with ShadowPickupSlot._ReturnNow(). One value per group: the authoring prefab root's value is used.")]
+        public bool keepPlaced = false;
+
         [Tooltip("How many of this group can be held at once (all players together). One value per group (realPrefab): the authoring prefab root's value is used. Each idle real pickup costs ~32 us per frame on Quest.")]
         [Range(1, ShadowPickupPool.MaxCapacity)]
         public int realCount = ShadowPickupPool.Capacity;
