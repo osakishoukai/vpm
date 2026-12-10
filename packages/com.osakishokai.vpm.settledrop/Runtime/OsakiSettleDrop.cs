@@ -1,6 +1,6 @@
 // 放すと真下の面へピタッと下りて、立てて置かれる(コップ・瓶・パン・小物)。KomugiNoShippo から(ぱん官能 KomugiNoShippo #72)。
 // 付け方: OsakiPickupSetup.SetupPickup で作った持てる物(VRC_Pickup・VRCObjectSync・kinematic・層 13)に、このコンポーネントを足すだけ。
-// 動き: 放した人(Owner)の手元で、物の底から真下へ reach m 以内の面を探し、見つかればそこへ置いて向きを水平の回転だけにする。
+// 動き: 放した人(Owner)の手元で、物の底から真下へ reach m 以内の面を探し、見つかればその 2mm 上へ置いて向きを水平の回転だけにする。
 //       位置は VRCObjectSync が全員へ配る(この部品は通信しない)。面が無ければ放した所に浮いたまま(kinematic のまま)。
 // 面: Default・Environment・Walkthrough(17) のトリガーでないコライダー。人を止めたくない机・棚は、天板に合わせた
 //     見えない BoxCollider を層 17(Walkthrough)で置く(人はすり抜け、物だけ載る)。
@@ -21,6 +21,7 @@ namespace com.osakishokai.vpm.settledrop
         [Tooltip("下りる先にする層。既定 = Default・Environment・Walkthrough(17)")]
         public LayerMask surfaceMask = (1 << 0) | (1 << 11) | (1 << 17);
 
+        private const float Gap = 0.002f;
         private float bottom;
 
         void Start()
@@ -60,7 +61,8 @@ namespace com.osakishokai.vpm.settledrop
                 from += Vector3.down * step;
                 left -= step;
             }
-            transform.SetPositionAndRotation(hit.point + Vector3.up * bottom, Quaternion.Euler(0f, transform.rotation.eulerAngles.y, 0f));
+            // 面からわずかに浮かせて置く。底がちょうど面に重なると、両面で描く器(DrinkBase のグラス・瓶)の底が卓とちらつく(kaizen #2505)
+            transform.SetPositionAndRotation(hit.point + Vector3.up * (bottom + Gap), Quaternion.Euler(0f, transform.rotation.eulerAngles.y, 0f));
         }
     }
 }

@@ -540,6 +540,23 @@
           },
           "url": "https://github.com/osakishoukai/vpm/releases/download/settledrop-1.0.2/com.osakishokai.vpm.settledrop-1.0.2.zip",
           "zipSHA256": "0436ce3eb6c4f67fafb0b229bbe8ff72b23838d63bc10d68861cb840c9c0ec9e"
+        },
+        "1.0.3": {
+          "name": "com.osakishokai.vpm.settledrop",
+          "displayName": "Osaki SettleDrop",
+          "version": "1.0.3",
+          "unity": "2022.3",
+          "description": "置くと落ち着く(U#)",
+          "license": "MIT",
+          "author": {
+            "name": "Osaki Shoukai",
+            "url": "https://osakishoukai.github.io/"
+          },
+          "vpmDependencies": {
+            "com.vrchat.worlds": ">=3.10.6"
+          },
+          "url": "https://github.com/osakishoukai/vpm/releases/download/settledrop-1.0.3/com.osakishokai.vpm.settledrop-1.0.3.zip",
+          "zipSHA256": "88d091885d8c56501baa791568dedd89d771064629fd0b11dd546560a7ddbd0d"
         }
       }
     },
