@@ -1,9 +1,9 @@
 {
   "name": "com.osakishokai.vpm.clock",
   "displayName": "Osaki Clock",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "unity": "2022.3",
-  "description": "時計の針を今の時刻に合わせる(U#)",
+  "description": "時計の針を今の時刻に合わせる(U#・シェーダー)",
   "license": "MIT",
   "author": {
     "name": "Osaki Shoukai",
@@ -12,5 +12,5 @@
   "vpmDependencies": {
     "com.vrchat.worlds": ">=3.10.6"
   },
-  "url": "https://github.com/osakishoukai/vpm/releases/download/clock-1.0.0/com.osakishokai.vpm.clock-1.0.0.zip"
+  "url": "https://github.com/osakishoukai/vpm/releases/download/clock-1.1.0/com.osakishokai.vpm.clock-1.1.0.zip"
 }

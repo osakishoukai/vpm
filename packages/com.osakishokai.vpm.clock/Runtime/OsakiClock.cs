@@ -2,7 +2,7 @@
 // 付け方: 時計の物にこのコンポーネントを足し、針の Transform を欄に入れる(使わない針は空でよい)。
 //   針は 12 時を指した形で置く。その向きを 0 として、針の局所の axis の周りに回す。
 //   回る向きが逆なら axis を反対(既定 (0,0,1) → (0,0,-1))にする。
-// 針を別メッシュにできない文字盤(針を絵で描く)なら、シェーダーで _VRChatTimeEncoded1/2 を読む(StationBoard の StationClock.shader)。
+// U# を置けない所(ShadowPickup の影)の針は、このパッケージのシェーダー Osaki/VPM/ClockHand で回す。針を絵で描く文字盤は、シェーダーで _VRChatTimeEncoded1/2 を読む(StationBoard の StationClock.shader)。
 // 1 秒に 1 回だけ回す(毎フレームの処理なし)。同期しない(時刻は各自の手元で正しい)。
 using System;
 using UdonSharp;
