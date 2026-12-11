@@ -91,8 +91,19 @@ namespace com.osakishokai.vpm.build
             }
 
             EditorApplication.CallbackFunction before = EditorApplication.delayCall;
-            RunScene(scene, CommonSceneMode.Build);
-            GuardDelayCalls(before);
+            try
+            {
+                RunScene(scene, CommonSceneMode.Build);
+            }
+            catch (Exception e) when (!(e is UnityEditor.Build.BuildFailedException))
+            {
+                // Step の例外を流すと、ビルドは SUCCESS のまま壊れた vrcw ができる(つなぎが入らない)。ビルドを止める
+                throw new UnityEditor.Build.BuildFailedException("[OSAKI-BUILD] シーン処理で例外: " + e);
+            }
+            finally
+            {
+                GuardDelayCalls(before);
+            }
         }
 
         // Step が AddUdonSharpComponent すると、U# は hideFlags を書く処理を delayCall に積む。

@@ -1,7 +1,7 @@
 {
   "name": "com.osakishokai.vpm.build",
   "displayName": "Osaki Build",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "unity": "2022.3",
   "description": "ビルド時の場面の処理(エディタ拡張)",
   "license": "MIT",
@@ -12,5 +12,5 @@
   "vpmDependencies": {
     "com.vrchat.worlds": ">=3.10.6"
   },
-  "url": "https://github.com/osakishoukai/vpm/releases/download/build-1.0.1/com.osakishokai.vpm.build-1.0.1.zip"
+  "url": "https://github.com/osakishoukai/vpm/releases/download/build-1.0.2/com.osakishokai.vpm.build-1.0.2.zip"
 }
