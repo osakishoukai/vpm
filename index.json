@@ -290,6 +290,23 @@
           },
           "url": "https://github.com/osakishoukai/vpm/releases/download/build-1.0.2/com.osakishokai.vpm.build-1.0.2.zip",
           "zipSHA256": "b5e4220edb6c0fc375cc70d08cf5e2f9b700556f8d120cc605cc475ced9844e5"
+        },
+        "1.1.0": {
+          "name": "com.osakishokai.vpm.build",
+          "displayName": "Osaki Build",
+          "version": "1.1.0",
+          "unity": "2022.3",
+          "description": "ビルド時の場面の処理(エディタ拡張)と、意図の印 OsakiIntent(ビルドで消える)",
+          "license": "MIT",
+          "author": {
+            "name": "Osaki Shoukai",
+            "url": "https://osakishoukai.github.io/"
+          },
+          "vpmDependencies": {
+            "com.vrchat.worlds": ">=3.10.6"
+          },
+          "url": "https://github.com/osakishoukai/vpm/releases/download/build-1.1.0/com.osakishokai.vpm.build-1.1.0.zip",
+          "zipSHA256": "624c0505900d18d93844a8011e6f2f81b9d85b15364c03fbdd5a662db0cd0cca"
         }
       }
     },
