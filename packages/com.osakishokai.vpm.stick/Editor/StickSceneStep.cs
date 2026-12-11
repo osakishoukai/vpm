@@ -141,22 +141,39 @@ namespace com.osakishokai.vpm.stick.editor
                 using (var arr = Mesh.AcquireReadOnlyMeshData(src))
                 {
                     var d = arr[0];
-                    using (var nv = new NativeArray<Vector3>(d.vertexCount, Allocator.Temp)) { d.GetVertices(nv); vs = nv.Select(L).ToArray(); }
-                    var idx = new List<int>();
-                    for (int k = 0; k < d.subMeshCount; k++)
+                    if (d.vertexCount == 0 || !d.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Position)) { vs = BoxCorners(m.bounds).Select(L).ToArray(); ts = BoxTris; }
+                    else
                     {
-                        var sm = d.GetSubMesh(k);
-                        if (sm.topology != MeshTopology.Triangles) continue;
-                        using (var ni = new NativeArray<int>(sm.indexCount, Allocator.Temp)) { d.GetIndices(ni, k); idx.AddRange(ni); }
+                        using (var nv = new NativeArray<Vector3>(d.vertexCount, Allocator.Temp)) { d.GetVertices(nv); vs = nv.Select(L).ToArray(); }
+                        var idx = new List<int>();
+                        for (int k = 0; k < d.subMeshCount; k++)
+                        {
+                            var sm = d.GetSubMesh(k);
+                            if (sm.topology != MeshTopology.Triangles) continue;
+                            using (var ni = new NativeArray<int>(sm.indexCount, Allocator.Temp)) { d.GetIndices(ni, k); idx.AddRange(ni); }
+                        }
+                        ts = idx.ToArray();
                     }
-                    ts = idx.ToArray();
                 }
+                }
+                catch (System.InvalidOperationException e)
+                {
+                    // 同じ Unity で上げた直後のビルドなどで、写しの頂点が読めない事がある。その物だけ箱で代える
+                    Debug.LogWarning("[STICK-BUILD] " + r.name + " の頂点を読めず、箱で測った: " + e.Message, r);
+                    vs = BoxCorners(m.bounds).Select(L).ToArray(); ts = BoxTris;
                 }
                 finally { if (src != m) Object.DestroyImmediate(src); }
                 for (int i = 0; i + 2 < ts.Length; i += 3) list.Add(new[] { vs[ts[i]], vs[ts[i + 1]], vs[ts[i + 2]] });
             }
             return list;
         }
+
+        static Vector3[] BoxCorners(Bounds b)
+        {
+            Vector3 c = b.center, e = b.extents;
+            return Enumerable.Range(0, 8).Select(i => c + Vector3.Scale(e, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1))).ToArray();
+        }
+        static readonly int[] BoxTris = { 0,1,3, 0,3,2, 4,6,7, 4,7,5, 0,4,5, 0,5,1, 2,3,7, 2,7,6, 0,2,6, 0,6,4, 1,5,7, 1,7,3 };
 
         static bool Box(List<Vector3[]> tris, out Bounds b)
         {
