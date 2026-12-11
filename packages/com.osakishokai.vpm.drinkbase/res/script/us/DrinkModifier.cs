@@ -59,6 +59,9 @@ namespace com.osakishokai.vpm.drinkbase.us
         private bool usedOnce;
         private bool waitLeave;
         private Collider solid;
+        // 遅刻者: 持ち主の Net_Stick が器の位置(ObjectSync・器の再送)より先に着くと器が見つからない。覚えてやり直す(#1260)
+        private Vector3 pendingAt;
+        private int pendingTries;
 
         private void Start()
         {
@@ -119,6 +122,7 @@ namespace com.osakishokai.vpm.drinkbase.us
 
         public void Net_Unstick()
         {
+            pendingTries = 0;
             if (stuck == null) return;
             if (stuck.bag == this) stuck.bag = null;
             stuck = null; last = null;
@@ -129,13 +133,32 @@ namespace com.osakishokai.vpm.drinkbase.us
         public void Net_Stick(Vector3 at)
         {
             DrinkVessel v = VesselNear(at, 0.1f);
-            if (v == null) return;
+            if (v == null)
+            {
+                // 持ち主でない手元では、器がまだ同期前の場所にいることがある。0.5 秒おきに 15 秒まで探し直す
+                if (Networking.IsOwner(gameObject)) return;
+                bool idle = pendingTries <= 0;
+                pendingAt = at; pendingTries = 30;
+                if (idle) SendCustomEventDelayedSeconds(nameof(_RetryStick), 0.5f);
+                return;
+            }
+            pendingTries = 0;
             stuck = v; last = v;
             usedOnce = true;
             v.bag = this;
             if (!isOpen) { isOpen = true; ShowOpen(); }
             v.ApplyModifier(drinkId, steepSeconds > 0f);
             if (Networking.IsOwner(gameObject) && objectSync != null) { objectSync.SetKinematic(true); objectSync.SetGravity(false); }
+        }
+
+        public void _RetryStick()
+        {
+            if (pendingTries <= 0) return;
+            if (stuck != null) { pendingTries = 0; return; }
+            pendingTries--;
+            DrinkVessel v = VesselNear(pendingAt, 0.1f);
+            if (v != null) { Net_Stick(v.mouth != null ? v.mouth.position : v.transform.position); return; }
+            if (pendingTries > 0) SendCustomEventDelayedSeconds(nameof(_RetryStick), 0.5f);
         }
 
         private void Update()
@@ -205,6 +228,7 @@ namespace com.osakishokai.vpm.drinkbase.us
             if (pickup != null && pickup.IsHeld) pickup.Drop();
             if (stuck != null && stuck.bag == this) stuck.bag = null;
             stuck = null;
+            pendingTries = 0;
             if (objectSync != null)
             {
                 if (Networking.IsOwner(gameObject)) { objectSync.SetKinematic(homeKinematic); objectSync.SetGravity(homeGravity); objectSync.Respawn(); }

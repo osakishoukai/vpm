@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: DrinkMouth
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: cdc855f9d4541f84ba788b3390200837,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 3476c424e2637754389b6913945de1e3,
     type: 2}
   udonAssembly: 
   assemblyError: 

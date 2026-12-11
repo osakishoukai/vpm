@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: DrinkTap
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 9aa26341e349aa44c85a1e43080a3052,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 34b33bd2c5a5d1c4a806aeb5465645f5,
     type: 2}
   udonAssembly: 
   assemblyError: 

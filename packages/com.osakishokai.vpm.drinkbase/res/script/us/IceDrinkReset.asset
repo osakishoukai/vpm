@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: IceDrinkReset
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 7f7c8d4185d6fd94394e219033d1eaa8,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 1edaed17f214ae94ca29891e0f93e4b0,
     type: 2}
   udonAssembly: 
   assemblyError: 

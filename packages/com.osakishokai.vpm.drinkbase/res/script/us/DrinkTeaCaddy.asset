@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: DrinkTeaCaddy
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 650ca56a24295324480ad1d15be3e44a,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 0eed2247526e56b49aa7785ff612bd03,
     type: 2}
   udonAssembly: 
   assemblyError: 
