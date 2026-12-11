@@ -122,7 +122,7 @@ namespace com.osakishokai.vpm.stick.editor
             foreach (var r in root.GetComponentsInChildren<Renderer>(false))
             {
                 if (!r.enabled || r.GetComponentInParent<StickTo>(true) != self) continue;
-                Mesh m = r is SkinnedMeshRenderer s ? s.sharedMesh : r is MeshRenderer ? r.GetComponent<MeshFilter>()?.sharedMesh : null;
+                Mesh m = r is SkinnedMeshRenderer s ? s.sharedMesh : r.TryGetComponent<MeshFilter>(out var mf) ? mf.sharedMesh : null;   // ?. は Unity の偽の null に効かず、MeshFilter の無い物(文字の Number 等)で落ちる
                 if (m == null) continue;
                 Vector3 L(Vector3 v) => inv * (r.transform.TransformPoint(v) - root.transform.position);
                 // Read/Write の無い FBX は、VRChat のビルドの中では読めない(InvalidOperationException)。読める写しを作って読む
