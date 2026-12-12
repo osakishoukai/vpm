@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: HelloPenBoard
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: d0e8a84f935d3ed48ac7400fc9dd0dfd,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: bf11179d4c7174e4087e460e9cfa5471,
     type: 2}
   udonAssembly: 
   assemblyError: 
@@ -21,7 +21,7 @@ MonoBehaviour:
   compiledVersion: 2
   behaviourSyncMode: 4
   hasInteractEvent: 0
-  scriptID: -337767693419822052
+  scriptID: 8026060869681491355
   serializationData:
     SerializedFormat: 2
     SerializedBytes: 

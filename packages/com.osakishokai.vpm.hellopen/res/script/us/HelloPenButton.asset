@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: HelloPenButton
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 374e7817f9c69cb4a8c5a37384b84578,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 5d52ce7ab9c1f8240b133e852b5e2cf4,
     type: 2}
   udonAssembly: 
   assemblyError: 
@@ -21,7 +21,7 @@ MonoBehaviour:
   compiledVersion: 2
   behaviourSyncMode: 1
   hasInteractEvent: 1
-  scriptID: 4096604205438774892
+  scriptID: -3819461897122886268
   serializationData:
     SerializedFormat: 2
     SerializedBytes: 

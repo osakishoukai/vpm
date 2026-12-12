@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: HelloPenEraser
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 461d2ee989fbbcc4bb0a931910f002f7,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 9bb6840926eb1124886dce994657a8b7,
     type: 2}
   udonAssembly: 
   assemblyError: 
@@ -21,7 +21,7 @@ MonoBehaviour:
   compiledVersion: 2
   behaviourSyncMode: 1
   hasInteractEvent: 0
-  scriptID: 3274889200892725552
+  scriptID: 4063464463879332893
   serializationData:
     SerializedFormat: 2
     SerializedBytes: 

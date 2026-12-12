@@ -56,7 +56,8 @@ namespace com.osakishokai.vpm.hellopen.us
         const float Q2 = 4000f, Q1 = 1000f;
 
         public const float LineScale = 10f;
-        const int CHUNK = 8000;
+        // 1 回 700 バイトまで。VRChat は 1 回の中身が 941〜991 バイト付近だと送った人を切断する(Code 104)
+        const int CHUNK = 700;
 
         int bN;
         int[] bId = new int[MAXB];
@@ -220,7 +221,7 @@ namespace com.osakishokai.vpm.hellopen.us
         public void _Snap(byte[] part, int snapId, int p, int total, int kind)
         {
             if (kind == 0 && haveState) return;
-            if (part == null || total <= 0 || total > 64 || p < 0 || p >= total) return;
+            if (part == null || total <= 0 || total > 256 || p < 0 || p >= total) return;
             if (snapId != rxSnapId || rxParts == null || rxParts.Length != total)
             {
                 rxSnapId = snapId;

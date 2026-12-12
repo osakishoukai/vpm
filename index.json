@@ -235,6 +235,23 @@
           },
           "url": "https://github.com/osakishoukai/vpm/releases/download/hellopen-1.0.0/com.osakishokai.vpm.hellopen-1.0.0.zip",
           "zipSHA256": "c6c82a36b8b4fb78c47c2e73d82dc5d0beee9c54c4806cc0ccc0f3599fe3305d"
+        },
+        "1.0.1": {
+          "name": "com.osakishokai.vpm.hellopen",
+          "displayName": "HelloPen",
+          "version": "1.0.1",
+          "unity": "2022.3",
+          "description": "ペン(U#・シェーダー)",
+          "license": "MIT",
+          "author": {
+            "name": "Osaki Shoukai",
+            "url": "https://osakishoukai.github.io/"
+          },
+          "vpmDependencies": {
+            "com.vrchat.worlds": ">=3.10.6"
+          },
+          "url": "https://github.com/osakishoukai/vpm/releases/download/hellopen-1.0.1/com.osakishokai.vpm.hellopen-1.0.1.zip",
+          "zipSHA256": "af744155b1ece4cc77f21634438cc433153600d4be52e32b64a8ebf4c838677b"
         }
       }
     },
