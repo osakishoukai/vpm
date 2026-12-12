@@ -231,6 +231,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             public GameObject realPrefab;
             public float returnDelay = ShadowPickupPool.ReturnDelay;
             public bool keepPlaced;
+            public bool allowTheft;
             public int realCount = ShadowPickupPool.Capacity;
             public List<SourceInstance> sources = new List<SourceInstance>();
             public List<RenderPart> parts = new List<RenderPart>();
@@ -418,6 +419,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
                             desktopLocalBoundsExtents = group.desktopLocalBoundsExtents,
                             returnDelay = group.returnDelay,
                             keepPlaced = group.keepPlaced,
+                            allowTheft = group.allowTheft,
                             realCount = group.realCount
                         };
 
@@ -534,6 +536,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
                         realPrefab = realPrefab,
                         returnDelay = rootMarker != null ? rootMarker.returnDelay : ShadowPickupPool.ReturnDelay,
                         keepPlaced = rootMarker != null && rootMarker.keepPlaced,
+                        allowTheft = rootMarker != null && rootMarker.allowTheft,
                         realCount = rootMarker != null ? Mathf.Clamp(rootMarker.realCount, 1, ShadowPickupPool.MaxCapacity) : ShadowPickupPool.Capacity
                     };
                     byGroupKey.Add(groupKey, group);
@@ -759,7 +762,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             for (int i = 0; i < slots.Length; i++)
             {
                 Vector3 poolPosition = poolBase + new Vector3((i % 4) * SlotSpacing, 0f, (i / 4) * SlotSpacing);
-                slots[i] = CreateRealSlot(scene, groupRoot.transform, group.realPrefab != null ? group.realPrefab : group.prefab, pool, i, poolPosition, group.returnDelay, group.keepPlaced);
+                slots[i] = CreateRealSlot(scene, groupRoot.transform, group.realPrefab != null ? group.realPrefab : group.prefab, pool, i, poolPosition, group.returnDelay, group.keepPlaced, group.allowTheft);
             }
             pool.slots = slots;
 
@@ -797,7 +800,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             groupRoot.SetActive(true);
         }
 
-        private static ShadowPickupSlot CreateRealSlot(Scene scene, Transform parent, GameObject prefab, ShadowPickupPool pool, int slotIndex, Vector3 poolPosition, float returnDelay, bool keepPlaced)
+        private static ShadowPickupSlot CreateRealSlot(Scene scene, Transform parent, GameObject prefab, ShadowPickupPool pool, int slotIndex, Vector3 poolPosition, float returnDelay, bool keepPlaced, bool allowTheft)
         {
             GameObject go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
             if (go == null) throw new BuildFailedException("Failed to instantiate ShadowPickup real prefab: " + AssetDatabase.GetAssetPath(prefab));
@@ -836,7 +839,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             // prefab's original proximity is intentionally not authoritative.
             pickup.pickupable = false;
             pickup.proximity = ShadowPickupPool.DesktopProximity;
-            pickup.DisallowTheft = true;
+            pickup.DisallowTheft = !allowTheft;
 
             Renderer[] renderers = go.GetComponentsInChildren<Renderer>(true);
             Collider[] colliders = go.GetComponentsInChildren<Collider>(true);
@@ -1088,6 +1091,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             EditorGUILayout.PropertyField(serializedObject.FindProperty("variantID"), new GUIContent("Variant ID", "Variant / flavor ID (0..15) used for 4x4 atlas rendering."));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("returnDelay"), new GUIContent("Return Delay", "Seconds after a drop until the real pickup returns to its shadow (per group; the authoring prefab root's value is used)."));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("keepPlaced"), new GUIContent("Keep Placed", "Placed items stay until ShadowPickupSlot._ReturnNow() sends them home (no timed return; an item whose owner left also stays). Per group."));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("allowTheft"), new GUIContent("Allow Theft", "Another player can take the item directly out of someone's hand (handing over). Per group; the authoring prefab root's value is used."));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("realCount"), new GUIContent("Real Count", "How many of this group can be held at once, all players together (per group; the authoring prefab root's value is used). Groups of this many or fewer stay ordinary pickups."));
             serializedObject.ApplyModifiedProperties();
 
