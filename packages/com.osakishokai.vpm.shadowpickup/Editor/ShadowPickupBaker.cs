@@ -583,7 +583,7 @@ namespace com.osakishokai.vpm.shadowpickup.editor
             {
                 foreach (Component c in t.GetComponents<Component>())
                 {
-                    if (c is Transform || c is MeshFilter || c is MeshRenderer || c is ShadowPickup) continue;
+                    if (c is Transform || c is MeshFilter || c is MeshRenderer || c is IEditorOnly) continue; // IEditorOnly(この marker・OsakiIntent など)はビルドで消える
                     throw new BuildFailedException("ShadowPickup Authoring Prefab may only have MeshFilter/MeshRenderer + the ShadowPickup marker "
                         + "(Collider/Rigidbody/Pickup/ObjectSync/behaviours belong on realPrefab instead); found "
                         + c.GetType().Name + " on " + RelativePath(t, prefab.transform) + ": " + path);
