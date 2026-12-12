@@ -826,6 +826,24 @@
           },
           "url": "https://github.com/osakishoukai/vpm/releases/download/shadowpickup-1.1.10/com.osakishokai.vpm.shadowpickup-1.1.10.zip",
           "zipSHA256": "dd43ae485f419578020463ec964a5ec1deeb24dc55f50fa7e3b732cf89343337"
+        },
+        "1.1.11": {
+          "name": "com.osakishokai.vpm.shadowpickup",
+          "displayName": "Osaki ShadowPickup",
+          "version": "1.1.11",
+          "unity": "2022.3",
+          "description": "影付きの持てる物(U#・エディタ拡張)",
+          "license": "MIT",
+          "author": {
+            "name": "Osaki Shoukai",
+            "url": "https://osakishoukai.github.io/"
+          },
+          "vpmDependencies": {
+            "com.vrchat.worlds": ">=3.10.6",
+            "com.osakishokai.vpm.build": "^1.0.0"
+          },
+          "url": "https://github.com/osakishoukai/vpm/releases/download/shadowpickup-1.1.11/com.osakishokai.vpm.shadowpickup-1.1.11.zip",
+          "zipSHA256": "5e335f166fbafe5307b4c867c27cd13c5ca4af6a8ff0c8bc3c3a1ac9746282fe"
         }
       }
     },

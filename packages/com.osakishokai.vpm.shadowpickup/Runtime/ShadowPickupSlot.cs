@@ -67,6 +67,7 @@ namespace com.osakishokai.vpm.shadowpickup
         private float nextAction;
         private float ownershipRequestStartedAt;
         private float retryBlockedUntil;
+        private Transform reachPoint;   // tip of the tool that asked for this reservation (null = the bare hand)
 
         /// <summary>
         /// Index reserved by this client, including the short ownership-request phase.
@@ -115,6 +116,16 @@ namespace com.osakishokai.vpm.shadowpickup
         /// </summary>
         public void RequestMaterialization(int index, int hand)
         {
+            RequestMaterializationAt(index, hand, null);
+        }
+
+        /// <summary>
+        /// Same, for a tool (tongs, chopsticks) held in that hand: in VR the reservation is
+        /// kept while <paramref name="point"/> (the tool's tip), not the hand, is within
+        /// ReleaseDistance. The point is dropped together with the reservation.
+        /// </summary>
+        public void RequestMaterializationAt(int index, int hand, Transform point)
+        {
             if (pool == null || pickup == null || index < 0 || index >= pool.instances._InstanceCount()) return;
             if (!_IsLocallyFree()) return;
 
@@ -123,6 +134,7 @@ namespace com.osakishokai.vpm.shadowpickup
 
             localIndex = index;
             localHand = hand;
+            reachPoint = point;
             reservationState = ReservationRequestingOwner;
             committed = false;
             localHeld = false;
@@ -159,7 +171,15 @@ namespace com.osakishokai.vpm.shadowpickup
                 ? VRCPlayerApi.TrackingDataType.LeftHand
                 : VRCPlayerApi.TrackingDataType.RightHand;
             Vector3 hand = Networking.LocalPlayer.GetTrackingData(type).position;
-            return Vector3.Distance(hand, pool.instances.PositionAt(localIndex)) <= ShadowPickupPool.ReleaseDistance;
+            Vector3 shadow = pool.instances.PositionAt(localIndex);
+            return _RuleWithinReach(reachPoint, shadow, Vector3.Distance(hand, shadow));
+        }
+
+        /// <summary>Pure rule: is the target still within ReleaseDistance of the tool tip, or of the hand when there is no tool?</summary>
+        public bool _RuleWithinReach(Transform point, Vector3 target, float handDistance)
+        {
+            float distance = point != null ? Vector3.Distance(point.position, target) : handDistance;
+            return distance <= ShadowPickupPool.ReleaseDistance;
         }
 
         /// <summary>
@@ -361,7 +381,7 @@ namespace com.osakishokai.vpm.shadowpickup
             }
             else
             {
-                away = pool.HandDistance(transform.position) > ShadowPickupPool.ReleaseDistance;
+                away = !_RuleWithinReach(reachPoint, transform.position, pool.HandDistance(transform.position));
             }
 
             if (away)
@@ -518,6 +538,7 @@ namespace com.osakishokai.vpm.shadowpickup
         {
             localIndex = -1;
             localHand = 0;
+            reachPoint = null;
             reservationState = ReservationNone;
             committed = false;
             localHeld = false;
