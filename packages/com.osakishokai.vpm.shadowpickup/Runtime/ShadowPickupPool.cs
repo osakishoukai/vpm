@@ -290,6 +290,38 @@ namespace com.osakishokai.vpm.shadowpickup
         }
 
         /// <summary>
+        /// Puts one Shadow of this group at a position without any hand (e.g. rebuilding a saved room from a code).
+        /// Takes the first Shadow nobody has, so the placed one disappears from where it stood. Returns its index,
+        /// or -1 when no Real slot is free (at most slots.Length of one group out at once) or this client is not ready yet
+        /// (a late joiner waits for the snapshot). Everyone sees it through ObjectSync and NetPlace. It returns home after
+        /// returnDelay like a dropped one, unless the group is keepPlaced.
+        /// </summary>
+        public int _PlaceAt(Vector3 position, Quaternion rotation)
+        {
+            if (!Ready() || Time.time < interactionReadyAt) return -1;
+            int count = instances._InstanceCount();
+            if (count > MaxLogicalInstances) count = MaxLogicalInstances;
+            for (int index = 0; index < count; index++)
+            {
+                if (IsUnavailable(index)) continue;
+                int free = FindFreeLocalSlot();
+                if (free < 0) return -1;
+                if (!slots[free]._RequestPlaceAt(index, position, rotation)) return -1;
+                anyLocal = true;
+                RefreshVisibility();
+                return index;
+            }
+            return -1;
+        }
+
+        private bool IsUnavailable(int index)
+        {
+            for (int i = 0; i < unavailableIndices.Length; i++)
+                if (unavailableIndices[i] == index) return true;
+            return false;
+        }
+
+        /// <summary>
         /// Called by a locally-held real slot after VRCObjectSync ownership has
         /// actually transferred to this client. This is the only ordinary custom
         /// state broadcast: one packed int, once when a new Shadow becomes real.
@@ -306,6 +338,19 @@ namespace com.osakishokai.vpm.shadowpickup
             this.SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetPickup), packed);
         }
 
+        /// <summary>Same as BroadcastPickup, for a slot placed by _PlaceAt (no hand, may be far from its Shadow).</summary>
+        public void BroadcastPlace(int slotIndex, int logicalIndex)
+        {
+            if (!Ready() || slotIndex < 0 || slotIndex >= slotCount || logicalIndex < 0 || logicalIndex >= instances._InstanceCount()) return;
+            if (logicalIndex >= MaxLogicalInstances) return;
+            VRCPlayerApi local = Networking.LocalPlayer;
+            if (!Utilities.IsValid(local) || local.playerId < 0 || local.playerId > PlayerMask) return;
+            if (slots[slotIndex] == null || !Networking.IsOwner(slots[slotIndex].gameObject)) return;
+
+            int packed = PackPickup(slotIndex, logicalIndex, local.playerId);
+            this.SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetPlace), packed);
+        }
+
         private int PackPickup(int slotIndex, int logicalIndex, int playerId)
         {
             return (slotIndex & SlotMask) |
@@ -315,6 +360,18 @@ namespace com.osakishokai.vpm.shadowpickup
 
         [NetworkCallable(maxEventsPerSecond: 40)]
         public void NetPickup(int packed)
+        {
+            ReceiveClaim(packed, true);
+        }
+
+        /// <summary>A Real placed by _PlaceAt: the same claim as NetPickup without the 5 m check (it is placed, not reached).</summary>
+        [NetworkCallable(maxEventsPerSecond: 40)]
+        public void NetPlace(int packed)
+        {
+            ReceiveClaim(packed, false);
+        }
+
+        private void ReceiveClaim(int packed, bool nearShadow)
         {
             if (!Ready()) return;
 
@@ -328,7 +385,7 @@ namespace com.osakishokai.vpm.shadowpickup
 
             // Basic plausibility guard. Pickup happens at/near the Shadow position;
             // a 5m allowance is intentionally generous for avatars and motion.
-            if (Vector3.Distance(caller.GetPosition(), instances.PositionAt(logicalIndex)) > 5f) return;
+            if (nearShadow && Vector3.Distance(caller.GetPosition(), instances.PositionAt(logicalIndex)) > 5f) return;
 
             // A normal Pickup event arriving before a late-join snapshot is newer
             // than that snapshot for this client. Mark bootstrap complete so a stale

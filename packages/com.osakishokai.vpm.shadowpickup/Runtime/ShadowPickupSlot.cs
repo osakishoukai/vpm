@@ -68,6 +68,9 @@ namespace com.osakishokai.vpm.shadowpickup
         private float ownershipRequestStartedAt;
         private float retryBlockedUntil;
         private Transform reachPoint;   // tip of the tool that asked for this reservation (null = the bare hand)
+        private bool placing;            // _RequestPlaceAt: no hand; put the Real at placePosition once owned
+        private Vector3 placePosition;
+        private Quaternion placeRotation;
 
         /// <summary>
         /// Index reserved by this client, including the short ownership-request phase.
@@ -126,12 +129,31 @@ namespace com.osakishokai.vpm.shadowpickup
         /// </summary>
         public void RequestMaterializationAt(int index, int hand, Transform point)
         {
-            if (pool == null || pickup == null || index < 0 || index >= pool.instances._InstanceCount()) return;
-            if (!_IsLocallyFree()) return;
+            StartReservation(index, hand, point, false, Vector3.zero, Quaternion.identity);
+        }
+
+        /// <summary>
+        /// Puts Shadow <paramref name="index"/> at a position without any hand (e.g. rebuilding a saved room).
+        /// Called through ShadowPickupPool._PlaceAt. Once this client owns the slot, the Real is moved there,
+        /// committed as if it had been picked up and dropped, and published with NetPlace (no distance check).
+        /// It then returns after returnDelay unless the group is keepPlaced.
+        /// </summary>
+        public bool _RequestPlaceAt(int index, Vector3 position, Quaternion rotation)
+        {
+            return StartReservation(index, 0, null, true, position, rotation);
+        }
+
+        private bool StartReservation(int index, int hand, Transform point, bool place, Vector3 position, Quaternion rotation)
+        {
+            if (pool == null || pickup == null || index < 0 || index >= pool.instances._InstanceCount()) return false;
+            if (!_IsLocallyFree()) return false;
 
             VRCPlayerApi local = Networking.LocalPlayer;
-            if (!Utilities.IsValid(local)) return;
+            if (!Utilities.IsValid(local)) return false;
 
+            placing = place;
+            placePosition = position;
+            placeRotation = rotation;
             localIndex = index;
             localHand = hand;
             reachPoint = point;
@@ -158,6 +180,7 @@ namespace com.osakishokai.vpm.shadowpickup
             // only the actual IsOwner result is authoritative for moving the Real.
             if (Networking.IsOwner(gameObject))
                 _CompleteMaterializationAfterOwnership();
+            return true;
         }
 
         private bool ReservationStillWanted()
@@ -192,7 +215,7 @@ namespace com.osakishokai.vpm.shadowpickup
 
             // The user may have moved away while ownership was in flight. In that
             // case ownership may remain local, but the Real never leaves the pool.
-            if (!ReservationStillWanted())
+            if (!placing && !ReservationStillWanted())
             {
                 CancelPendingOwnershipRequest();
                 return;
@@ -200,7 +223,8 @@ namespace com.osakishokai.vpm.shadowpickup
 
             RestorePayloadDefaults();
             transform.localScale = pool.instances.ScaleAt(localIndex);
-            transform.SetPositionAndRotation(pool.instances.PositionAt(localIndex), pool.instances.RotationAt(localIndex));
+            if (placing) transform.SetPositionAndRotation(placePosition, placeRotation);
+            else transform.SetPositionAndRotation(pool.instances.PositionAt(localIndex), pool.instances.RotationAt(localIndex));
 
             if (body != null)
             {
@@ -227,6 +251,26 @@ namespace com.osakishokai.vpm.shadowpickup
 
             currentVariantId = pool != null && pool.instances != null ? pool.instances.GetVariantId(localIndex) : (byte)0;
             NotifyVariantApplied(currentVariantId);
+
+            if (placing)
+            {
+                // Same end state as picked up and dropped here: the Prefab's own Rigidbody settings, committed,
+                // the drop clock running (returns after returnDelay unless keepPlaced).
+                placing = false;
+                if (objectSync != null)
+                {
+                    objectSync.SetKinematic(bodyDefaultKinematic);
+                    objectSync.SetGravity(bodyDefaultGravity);
+                }
+                else if (body != null)
+                {
+                    body.isKinematic = bodyDefaultKinematic;
+                    body.useGravity = bodyDefaultGravity;
+                }
+                committed = true;
+                droppedAt = Time.time;
+                pool.BroadcastPlace(slot, localIndex);
+            }
 
             pool._NotifyLocalReservationChanged();
         }
@@ -315,7 +359,7 @@ namespace com.osakishokai.vpm.shadowpickup
             // distance-from-Real release logic (the pool is ~10 km away by design).
             if (reservationState == ReservationRequestingOwner)
             {
-                if (!ReservationStillWanted())
+                if (!placing && !ReservationStillWanted())
                 {
                     CancelPendingOwnershipRequest();
                     return;
@@ -539,6 +583,7 @@ namespace com.osakishokai.vpm.shadowpickup
             localIndex = -1;
             localHand = 0;
             reachPoint = null;
+            placing = false;
             reservationState = ReservationNone;
             committed = false;
             localHeld = false;
