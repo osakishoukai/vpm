@@ -1,0 +1,16 @@
+{
+  "name": "com.osakishokai.vpm.layeredroom",
+  "displayName": "Osaki LayeredRoom",
+  "version": "1.0.0",
+  "unity": "2022.3",
+  "description": "窓の奥の部屋を、板 1 枚と層に分けた絵 4 枚で見せるシェーダー(多層の視差。歩くと手前ほど大きく動く)",
+  "license": "MIT",
+  "author": {
+    "name": "Osaki Shoukai",
+    "url": "https://osakishoukai.github.io/"
+  },
+  "vpmDependencies": {
+    "com.vrchat.worlds": ">=3.10.6"
+  },
+  "url": "https://github.com/osakishoukai/vpm/releases/download/layeredroom-1.0.0/com.osakishokai.vpm.layeredroom-1.0.0.zip"
+}
