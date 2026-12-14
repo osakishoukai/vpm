@@ -3,6 +3,9 @@
 #ifndef ICEDRINK_CORE_INCLUDED
 #define ICEDRINK_CORE_INCLUDED
 
+#ifndef LIGHTPROBE_SH
+    #define LIGHTPROBE_SH 1
+#endif
 #include "UnityCG.cginc"
 #include "UnityLightingCommon.cginc"
 
@@ -95,6 +98,7 @@ struct v2f
     float3 pW     : TEXCOORD6;
     float4 iceC   : TEXCOORD7;
     float3 iceH   : TEXCOORD8;
+    UNITY_VERTEX_INPUT_INSTANCE_ID
     UNITY_VERTEX_OUTPUT_STEREO
 };
 
@@ -385,6 +389,7 @@ v2f initV2f(appdata v)
     v2f o;
     UNITY_SETUP_INSTANCE_ID(v);
     UNITY_INITIALIZE_OUTPUT(v2f, o);
+    UNITY_TRANSFER_INSTANCE_ID(v, o);
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
     o.camObj = mul(unity_WorldToObject, float4(_WorldSpaceCameraPos, 1)).xyz;
     return o;
@@ -485,6 +490,7 @@ void liquidEval(v2f i, bool useDepth, out float3 mulT, out float3 addC)
 
 float4 fragLiqMul(v2f i) : SV_Target
 {
+    UNITY_SETUP_INSTANCE_ID(i);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     if (hasDepth()) discard;
     float3 m, a; liquidEval(i, false, m, a);
@@ -492,6 +498,7 @@ float4 fragLiqMul(v2f i) : SV_Target
 }
 float4 fragLiqAdd(v2f i) : SV_Target
 {
+    UNITY_SETUP_INSTANCE_ID(i);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     if (hasDepth()) discard;
     float3 m, a; liquidEval(i, false, m, a);
@@ -499,6 +506,7 @@ float4 fragLiqAdd(v2f i) : SV_Target
 }
 float4 fragLiqMulDepth(v2f i) : SV_Target
 {
+    UNITY_SETUP_INSTANCE_ID(i);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     if (!hasDepth()) discard;
     float3 m, a; liquidEval(i, true, m, a);
@@ -506,6 +514,7 @@ float4 fragLiqMulDepth(v2f i) : SV_Target
 }
 float4 fragLiqAddDepth(v2f i) : SV_Target
 {
+    UNITY_SETUP_INSTANCE_ID(i);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     if (!hasDepth()) discard;
     float3 m, a; liquidEval(i, true, m, a);
@@ -514,6 +523,7 @@ float4 fragLiqAddDepth(v2f i) : SV_Target
 
 float4 fragLiqZ(v2f i) : SV_Target
 {
+    UNITY_SETUP_INSTANCE_ID(i);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     setupGlass();
     float3 ro = i.camObj, rd = normalize(i.pObj - ro);
@@ -637,6 +647,7 @@ float3 envRefl(float3 rW, float around)
 
 float4 fragIce(v2f i) : SV_Target
 {
+    UNITY_SETUP_INSTANCE_ID(i);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     setupGlass();
     float4 q = i.col;
@@ -946,6 +957,7 @@ v2f vertBubble(appdata v)
 
 float4 fragBubble(v2f i) : SV_Target
 {
+    UNITY_SETUP_INSTANCE_ID(i);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     float2 c = i.uv.xy;
     float cs = cos(i.uv.z), sn = sin(i.uv.z);
@@ -1010,6 +1022,7 @@ bool dimpleNormal(float3 p, out float3 nObj)
 
 float4 fragGlass(v2f i, float facing : VFACE) : SV_Target
 {
+    UNITY_SETUP_INSTANCE_ID(i);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     float3 n = normalize(i.nrm);
     float3 nd;
@@ -1120,3 +1133,4 @@ float4 fragGlass(v2f i, float facing : VFACE) : SV_Target
 }
 
 #endif
+
