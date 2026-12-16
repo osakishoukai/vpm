@@ -1121,6 +1121,23 @@
           },
           "url": "https://github.com/osakishoukai/vpm/releases/download/tmpshader-1.0.0/com.osakishokai.vpm.tmpshader-1.0.0.zip",
           "zipSHA256": "5aa75d742f4305be525f76de237e1a01729a8eb5e559cb9625d1591cd24395e7"
+        },
+        "1.1.0": {
+          "name": "com.osakishokai.vpm.tmpshader",
+          "displayName": "Osaki TmpShader",
+          "version": "1.1.0",
+          "unity": "2022.3",
+          "description": "TextMeshPro の字のアトラスを TMP Essentials 無しで映す、自前の SDF シェーダー",
+          "license": "MIT",
+          "author": {
+            "name": "Osaki Shoukai",
+            "url": "https://osakishoukai.github.io/"
+          },
+          "vpmDependencies": {
+            "com.vrchat.worlds": ">=3.10.6"
+          },
+          "url": "https://github.com/osakishoukai/vpm/releases/download/tmpshader-1.1.0/com.osakishokai.vpm.tmpshader-1.1.0.zip",
+          "zipSHA256": "cfb0aa55325c5e0ea435ef25bb249965e717c32f5a82592b5288ea960d8746fb"
         }
       }
     },
