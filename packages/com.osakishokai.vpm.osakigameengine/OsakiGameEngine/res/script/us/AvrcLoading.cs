@@ -1,0 +1,77 @@
+using UdonSharp;
+using UnityEngine;
+using VRC.SDKBase;
+
+namespace com.osakishokai.osakigameengine.us
+{
+
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
+    public class AvrcLoading : UdonSharpBehaviour
+    {
+        public Renderer cover;
+        public Camera panelCamera;
+        public Renderer face; // ゲームの画面の写し。ロードの絵もその中にある(chrome.cjs の ogeLoadingPart)。ここは目の前いっぱいに見せるだけ
+        [Tooltip("入る前と戻った後だけ。撮影中は完全に不透明")]
+        public float fadeTime = 0.16f;
+
+        private Material veil;
+        private float alpha;
+        private bool showing;
+
+        public void _Open(Renderer screen)
+        {
+            var p = Networking.LocalPlayer;
+            if (!Utilities.IsValid(p)) return;
+            if (veil == null) veil = cover.material;
+
+            showing = true;
+            var lens = panelCamera.transform;
+            float scale = Mathf.Max(0.001f, lens.lossyScale.y);
+            panelCamera.orthographicSize = 0.45f * scale;
+            panelCamera.nearClipPlane = 0.1f * scale;
+            panelCamera.farClipPlane = 2f * scale;
+            panelCamera.aspect = 16f / 9f;
+            face.GetComponent<MeshFilter>().sharedMesh = screen.GetComponent<MeshFilter>().sharedMesh;
+            face.sharedMaterials = screen.sharedMaterials; // submesh ごとの材質の並びごと
+            face.enabled = true;
+            panelCamera.gameObject.SetActive(true);
+            cover.enabled = true;
+            Place();
+        }
+
+        public void _Close() { showing = false; }
+
+        // リスポーンの時の即時の消し(フェードを待たず、覆いを必ず外す)。
+        public void _Reset()
+        {
+            showing = false;
+            alpha = 0f;
+            if (cover != null) cover.enabled = false;
+            if (panelCamera != null) panelCamera.gameObject.SetActive(false);
+        }
+
+        private void OnDisable()
+        {
+            showing = false;
+            alpha = 0f;
+            if (cover != null) cover.enabled = false;
+            if (panelCamera != null) panelCamera.gameObject.SetActive(false);
+        }
+
+        private void Place()
+        {
+            var head = Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
+            cover.transform.SetPositionAndRotation(head.position + head.rotation * Vector3.forward * .8f, head.rotation);
+            veil.SetFloat("_Opacity", alpha * alpha * (3f - 2f * alpha));
+        }
+
+        public override void PostLateUpdate()
+        {
+            if (!showing && !cover.enabled) return;
+            if (!Utilities.IsValid(Networking.LocalPlayer)) { OnDisable(); return; }
+            alpha = Mathf.MoveTowards(alpha, showing ? 1f : 0f, Time.unscaledDeltaTime / Mathf.Max(.01f, fadeTime));
+            if (!showing && alpha <= 0f) { OnDisable(); return; }
+            Place();
+        }
+    }
+}
