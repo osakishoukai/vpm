@@ -97,6 +97,7 @@ Shader "Osaki/OsakiGameEngine/OGE/Cabinet"
             }
             half4 frag(FromVertex i) : SV_Target
             {
+                float3 stepX=ddx(i.model),stepY=ddy(i.model); // 微分はここだけ(どの分岐よりも前。分岐の中だと AMD で細い線が出る)
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); // 理由: 両目で描く(VR)
                 int id=(int)round(i.info.x);
                 half shade=i.info.y;
@@ -152,7 +153,7 @@ Shader "Osaki/OsakiGameEngine/OGE/Cabinet"
                     bool door=i.model.z>.565 && panel.x<.584 && panel.y<.376;
                     float2 margin=door?float2(.556,.344)-panel:float2(.754,.950)-abs(xy-float2(0,1.086));
                     float edgeDist=min(margin.x,margin.y);
-                    float aa=max(.0005,fwidth(edgeDist));
+                    float aa=max(.0005,margin.x<margin.y?abs(stepX.x)+abs(stepY.x):abs(stepX.y)+abs(stepY.y));
                     half foil=1-smoothstep(.003-aa,.003+aa,abs(edgeDist));
                     half3 lacquer=lerp(_Dark*.45h,_Dark*.95h,saturate(xy.y*.5));
 
@@ -163,7 +164,7 @@ Shader "Osaki/OsakiGameEngine/OGE/Cabinet"
                 float2 side=float2(sign(i.model.x)*(i.model.z-.22),.26-i.model.y);
                 float2 uv=.5+side/float2(.2346,.0948);
                 if(abs(i.model.x)>.849&&all(abs(uv-.5)<.51))
-                    rgb=lerp(rgb,_Sub1*.85h,ozaq(uv));
+                    rgb=lerp(rgb,_Sub1*.85h,ozaqInk(uv,float2(sign(i.model.x)*stepX.z,-stepX.y)/float2(.2346,.0948),float2(sign(i.model.x)*stepY.z,-stepY.y)/float2(.2346,.0948)));
                 return half4(rgb,1);
             }
             ENDCG

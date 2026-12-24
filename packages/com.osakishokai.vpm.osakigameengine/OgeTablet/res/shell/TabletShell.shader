@@ -43,6 +43,7 @@ Shader "Osaki/OgeTablet/TabletShell"
 
             half4 frag(V i):SV_Target
             {
+                float2 stepX=ddx(i.model.xy),stepY=ddy(i.model.xy); // 微分はここだけ(どの分岐よりも前。分岐の中だと AMD で細い線が出る)
                 float3 n = normalize(i.n);
                 float3 v = normalize(i.eye);
                 half edge = 1 - saturate(dot(n,v));
@@ -59,7 +60,7 @@ Shader "Osaki/OgeTablet/TabletShell"
 
                 float2 uv=.5-(i.model.xy+float2(0,.018))/float2(.09384,.03792);
                 if(i.model.z>.004&&i.model.z<.0076&&all(abs(uv-.5)<.51))
-                    c=lerp(c,half3(.78,.85,1),ozaq(uv));
+                    c=lerp(c,half3(.78,.85,1),ozaqInk(uv,-stepX/float2(.09384,.03792),-stepY/float2(.09384,.03792)));
                 return half4(c,1);
             }
             ENDCG

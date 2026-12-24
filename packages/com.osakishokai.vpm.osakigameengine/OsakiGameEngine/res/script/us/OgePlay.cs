@@ -23,6 +23,10 @@ namespace com.osakishokai.osakigameengine.us
         public static float _IdleDt() {
             return ((float)(0.016666668d));
         }
+        public static int _Seed(int clock) {
+            int s = clock % 2147483646 + 1;
+            return s % 65537 > 65534 ? s - 2 : s;
+        }
         public static bool _Idle(float elapsed, bool held) {
             return elapsed > (held ? 10 : 5);
         }

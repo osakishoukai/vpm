@@ -15,10 +15,12 @@ float brandDistance(float2 uv){
     q=min(q,min(brandBox(p,700.5,170.,756.5,398.),brandBox(p,670.5,170.,756.5,250.)));
     return min(min(o,z),min(a,q));
 }
-#if defined(OGE_WEB_FRAGMENT) || defined(OGE_U) || defined(OGE_BRAND) // 段: 断片だけで描く(頂点側は fwidth が使えない。出口の違いではない)
-float ozaq(float2 uv){
+// dx・dy = uv が、右隣・下隣の画素までに動く量。画面の外(筐体・タブレットの材質)は、塗りの一番初めで測って渡す
+float ozaqInk(float2 uv,float2 dx,float2 dy){
     float d=brandDistance(uv);
-    float edge=max(fwidth(d)*.57,.005);
+    float edge=max((abs(brandDistance(uv+dx)-d)+abs(brandDistance(uv+dy)-d))*.57,.005);
     return 1.-smoothstep(-edge,edge,d);
 }
+#ifndef OGE_BRAND
+float ozaq(float2 uv){return ozaqInk(uv,ogeStep.xy,ogeStep.zw);}
 #endif

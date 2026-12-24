@@ -112,7 +112,8 @@ namespace com.osakishokai.osakigameengine.us
         // Generated from game/shelf/os_rows.json by os_rows.cjs. Do not edit by hand.
         public const int RowExit=14,RowExitEnd=14,RowExitRows=1,RowExitFloats=4;
         public const int RowLogo=15,RowLogoEnd=15,RowLogoRows=1,RowLogoFloats=4;
-        public const int RowFx=760,RowFxEnd=784,RowFxRows=25,RowFxFloats=100,RowFxItems=761;
+        public const int RowFx=748,RowFxEnd=776,RowFxRows=29,RowFxFloats=116,RowFxItems=749,RowFxWipe=775;
+        public const int RowSpareFx=777,RowSpareFxEnd=784,RowSpareFxRows=8,RowSpareFxFloats=32;
         public const int RowCheer=785,RowCheerEnd=790,RowCheerRows=6,RowCheerFloats=24,RowCheerName=786;
         public const int RowLoading=791,RowLoadingEnd=791,RowLoadingRows=1,RowLoadingFloats=4;
         public const int RowSecret=792,RowSecretEnd=793,RowSecretRows=2,RowSecretFloats=8,RowSecretOn=793;
