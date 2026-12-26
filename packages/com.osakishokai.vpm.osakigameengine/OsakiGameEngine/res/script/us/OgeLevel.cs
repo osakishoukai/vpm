@@ -14,7 +14,7 @@ namespace com.osakishokai.osakigameengine.us
             a[3] = 1;
         }
         public static float _Slide(float at) {
-            return ((float)(at * ((float)(0.4f))));
+            return ((float)(at * ((float)(0.4d))));
         }
         public static void _Set(float[] a, float rate, bool bgm, bool se, float music, float effect) {
             a[0] = ((float)(rate * music));
@@ -30,7 +30,7 @@ namespace com.osakishokai.osakigameengine.us
             a[5] = 0;
         }
         public static int _Step(float[] a, float dt) {
-            float step = ((float)(dt / ((float)(0.3f))));
+            float step = ((float)(dt / ((float)(0.3d))));
             float gain = a[4];
             float target = a[5];
             if (gain < target) gain = System.Math.Min(target, ((float)(gain + step))); else if (gain > target) gain = System.Math.Max(target, ((float)(gain - step)));
@@ -85,7 +85,7 @@ namespace com.osakishokai.osakigameengine.us
         }
         public static int _SongTurn(float[] a, int stage, int want, bool ready, float volume, float duck, int cue, float dt) {
             int was = ((int)(a[12]));
-            int now = OgeMenu._SongNext(was, want, ready, true, a[9]);
+            int now = OgeMenu._SongNext(was, want, ready, a[9]);
             int go = now == was ? 0 : 2;
             if (now == want) {
                 if (OgeMenu._SongTop(stage, a[9], now != was, cue, ((int)(a[13])))) go = 1;
@@ -97,6 +97,9 @@ namespace com.osakishokai.osakigameengine.us
             a[9] = OgeMenu._SongStep(a[9], to, dt, duck > a[14]);
             a[14] = duck;
             return go;
+        }
+        public static int _SongFlags(bool other, int go) {
+            return (other ? 1 : 0) | (go == 1 ? 16 : 0);
         }
         public static int _SongId(float[] a) {
             return ((int)(a[12]));
@@ -121,9 +124,6 @@ namespace com.osakishokai.osakigameengine.us
         }
         public static float _Goal(float[] a) {
             return a[5];
-        }
-        public static bool _Wants(float[] a) {
-            return a[6] != 0;
         }
         public static bool _Bgm(float[] a) {
             return a[2] != 0;

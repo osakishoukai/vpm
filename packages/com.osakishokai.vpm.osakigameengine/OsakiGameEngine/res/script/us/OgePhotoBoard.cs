@@ -14,7 +14,7 @@ namespace com.osakishokai.osakigameengine.us
     [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
     public class OgePhotoBoard : UdonSharpBehaviour
     {
-        public const int MaxLogs = 10, MaxStats = 6, NameLen = 20, Base = OgeExit.RowPhoto;
+        public const int MaxLogs = 10, MaxStats = 6, NameLen = 20, Base = OgePanel.RowPhoto;
 
         public OgeDeck deck;
         public GameObject dismissObj;
@@ -46,14 +46,11 @@ namespace com.osakishokai.osakigameengine.us
         private int cardId; // 出すカードの記録の番号。0 = 出さない。記録がまだ届いていなければ、届いた時に出る
         // カードを出した本人だけ、降りた後もジャンプ・トリガーで閉じられる。
         private bool localCard;
-        public void _LocalPress(bool jump, bool trigger)
-        {
-
-        }
         private bool listOpen;
         private int focusRow = -1;
         private int pressedRow = -1;
         private bool initialized;
+        private int[] win; // 窓の今(中身は OgePhotoOs の口で聞く)
         private string glyphChars;
 
         private void InitOnce()
@@ -74,16 +71,27 @@ namespace com.osakishokai.osakigameengine.us
         }
 
         public bool _IsShowing() { return activeIndex >= 0; }
-        public bool _IsListOpen() { return listOpen; }
         // 観戦の札とログ有無を1回の外部呼び出しで返す
         public int _MenuState() { return (logCount > 0 ? 1 : 0) | (activeIndex >= 0 ? 2 : 0) | (listOpen ? 4 : 0); }
         public bool _HasLogs() { return logCount > 0; }
         public int _LogCount() { return logCount; }
 
+        // 窓の切り替えと指し先は OS が決める。欄を渡して頼み、TakeWin で指し行と押し行を受け取る
+        private void LoadWin()
+        {
+            if (win == null) win = new int[OgePhotoOs._WinSize()];
+            OgePhotoOs._WinSet(win, activeIndex >= 0, listOpen, activeIndex, focusRow, pressedRow);
+        }
+        private void TakeWin()
+        {
+            focusRow = OgePhotoOs._Focus(win);
+            pressedRow = OgePhotoOs._Pressed(win);
+        }
+
         // ゲームの出口が画面のデータを送る前に毎回呼ぶ。
         public void _WriteRow(Color[] row)
         {
-            if (row == null || row.Length < OgeExit.RowPhoto + OgeExit.RowPhotoRows) return;
+            if (row == null || row.Length < OgePanel.RowPhoto + OgePanel.RowPhotoRows) return;
             InitOnce();
             int view = activeIndex >= 0 ? 2 : listOpen ? 1 : 0;
             int ray = listOpen && deck != null ? deck._PanelFocus() : -2;
@@ -98,17 +106,18 @@ namespace com.osakishokai.osakigameengine.us
             }
             System.Array.Copy(shot, 0, row, Base, shot.Length);
         }
-        private float[] pack = new float[OgeExit.RowPhotoFloats];
-        private Color[] shot = new Color[OgeExit.RowPhotoRows];
+        private float[] pack = new float[OgePanel.RowPhotoFloats];
+        private Color[] shot = new Color[OgePanel.RowPhotoRows];
         private bool shotOld = true;
         private int shotView, shotCard, shotFocus, shotPressed;
 
 
         public void _StoreResult(int[] result, int[] stats)
         {
-            InitOnce();
             var lp = Networking.LocalPlayer;
-            string name = CleanName(Utilities.IsValid(lp) ? lp.displayName : "PLAYER");
+            if (!Utilities.IsValid(lp)) return; // ワールドを出る途中
+            InitOnce();
+            string name = CleanName(lp.displayName);
             System.DateTime now = System.DateTime.Now;
             string extra = OgePhotoOs._Day(now.Year, now.Month, now.Day) + "," + OgePhotoOs._Clock(now.Hour, now.Minute);
             for (int k = 0; k < stats.Length && k < MaxStats; k++) extra += "," + stats[k];
@@ -128,8 +137,9 @@ namespace com.osakishokai.osakigameengine.us
         public void _ShowPhoto(int index)
         {
             InitOnce();
-            if (index < 0 || index >= logCount) return;
-            listOpen = false;
+            LoadWin();
+            if (!OgePhotoOs._AskShow(win, logCount, index)) return;
+            listOpen = OgePhotoOs._InList(win);
             if (logPanelObj != null) logPanelObj.SetActive(false);
             localCard = true;
             cardId = logIds[index];
@@ -156,10 +166,11 @@ namespace com.osakishokai.osakigameengine.us
         public void _ToggleList()
         {
             InitOnce();
-            if (activeIndex >= 0) return;
-            focusRow = OgePhotoOs._First(logCount);
-            if (focusRow < 0) return;
-            listOpen = !listOpen;
+            LoadWin();
+            bool turned = OgePhotoOs._AskTab(win, logCount);
+            TakeWin();
+            if (!turned) return;
+            listOpen = OgePhotoOs._InList(win);
             if (logPanelObj != null) logPanelObj.SetActive(false);   // 古い uGUI の一覧の板は使わない
             Repaint();
         }
@@ -205,11 +216,11 @@ namespace com.osakishokai.osakigameengine.us
         // 選んだ行が替わったか(音は OgeGame が鳴らす)
         public bool _ListPoint(int point)
         {
-            if (!listOpen) return false;
-            bool changed = point >= 0 && point != focusRow;
-            if (point >= 0) focusRow = point;
+            LoadWin();
+            if (!OgePhotoOs._Point(win, point, -1)) return false;
+            TakeWin();
             Repaint();
-            return changed;
+            return OgePhotoOs._Moved(win);
         }
 
         private void PickLog(int idx)
@@ -277,10 +288,12 @@ namespace com.osakishokai.osakigameengine.us
 
         private void OpenCard()
         {
-            listOpen = false;
+            LoadWin();
+            OgePhotoOs._AskShow(win, logCount, activeIndex);
+            listOpen = OgePhotoOs._InList(win);
             if (logPanelObj != null) logPanelObj.SetActive(false);
             if (dismissObj != null) dismissObj.SetActive(!OgeExit.IsLocalVr());
-            SetOverlayUiHidden(true);
+            SetOverlayUiHidden();
         }
 
         public override void OnPlayerJoined(VRCPlayerApi p)
@@ -319,7 +332,8 @@ namespace com.osakishokai.osakigameengine.us
         {
             localCard = false;
             if (dismissObj != null) dismissObj.SetActive(false);
-            SetOverlayUiHidden(false);
+            LoadWin();
+            SetOverlayUiHidden();
         }
 
         private void Repaint()
@@ -327,35 +341,18 @@ namespace com.osakishokai.osakigameengine.us
             if (deck != null && deck.game != null) deck.game.SendCustomEvent("_RefreshUi");
         }
 
-        private void SetOverlayUiHidden(bool hidden)
+        private void SetOverlayUiHidden()
         {
-            if (transform.parent != null)
-            {
-                var sp = transform.parent.Find("Speaker");
-                if (sp != null && hidden) sp.gameObject.SetActive(false);
-            }
-            if (deck == null || deck.game == null)
-            {
-                if (!hidden && transform.parent != null)
-                {
-                    var sp = transform.parent.Find("Speaker");
-                    if (sp != null) sp.gameObject.SetActive(true);
-                }
-                return;
-            }
+            var sp = transform.parent != null ? transform.parent.Find("Speaker") : null;
+            bool playable = deck != null && deck.game != null;
+            if (sp != null) sp.gameObject.SetActive(OgePhotoOs._SpeakerShown(win, playable && deck.mine));
+            if (!playable) return;
             var opts = deck.game._Options();
             if (opts == null) return;
-            if (hidden)
-            {
-                if (opts.speaker != null) opts.speaker.SetActive(false);
-                if (opts.bar != null) opts.bar.SetActive(false);
-                if (opts.guide != null) opts.guide.SetActive(false);
-            }
-            else
-            {
-                if (opts.speaker != null) opts.speaker.SetActive(!deck.mine);
-                opts._LayoutControls();
-            }
+            bool band = OgePhotoOs._BandHidden(win);
+            if (opts.bar != null && band) opts.bar.SetActive(false);
+            if (opts.guide != null && OgePhotoOs._GuideHidden(win)) opts.guide.SetActive(false);
+            if (!band) opts._LayoutControls(); // 戻した帯の札の並べ直し
         }
 
         private int Find(int id) { return OgePhotoOs._LogFind(logIds, logCount, id); }
@@ -390,7 +387,7 @@ namespace com.osakishokai.osakigameengine.us
             }
             if (at < MaxLogs)
             {
-                logCount = Mathf.Min(MaxLogs, logCount + 1);
+                logCount = OgePhotoOs._LogKeep(logCount + 1);
                 for (int i = logCount - 1; i > at; i--) CopyEntry(i - 1, i);
                 logIds[at] = id;
                 logNos[at] = no;
@@ -400,8 +397,8 @@ namespace com.osakishokai.osakigameengine.us
             // 出しているカードは、並びが変わっても同じ記録を指す
             bool shown = activeIndex >= 0;
             activeIndex = Find(cardId);
-            if (shown && activeIndex < 0) { cardId = 0; HideCard(); }
-            else if (!shown && activeIndex >= 0) OpenCard();
+            if (OgePhotoOs._CardGone(shown, activeIndex)) { cardId = 0; HideCard(); }
+            else if (OgePhotoOs._CardCame(shown, activeIndex)) OpenCard();
         }
 
         private void StoreEntry(int slot, string playerName, double score, double best, int meta, string extra)
@@ -434,12 +431,24 @@ namespace com.osakishokai.osakigameengine.us
             }
         }
 
+        // 空の時の名前は OS が字の番号で返す
+        private static string DefaultName()
+        {
+            string s = "";
+            for (int i = 0; OgePhotoOs._NoName(i) != 0; i++) s += ((char)OgePhotoOs._NoName(i)).ToString();
+            return s;
+        }
+
         private static string CleanName(string s)
         {
-            if (string.IsNullOrEmpty(s)) return "PLAYER";
-            s = s.Replace("\n", " ").Replace("\r", " ");
-            if (s.Length > OgePhotoOs._NameCut()) s = s.Substring(0, OgePhotoOs._NameCut());
-            return s;
+            if (string.IsNullOrEmpty(s)) return DefaultName();
+            int[] codes = new int[s.Length];
+            for (int i = 0; i < codes.Length; i++) codes[i] = s[i];
+            int n = OgePhotoOs._NameTidy(codes, codes.Length);
+            if (n == 0) return DefaultName();
+            string name = "";
+            for (int i = 0; i < n; i++) name += ((char)codes[i]).ToString();
+            return name;
         }
     }
 }

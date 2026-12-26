@@ -207,6 +207,14 @@ namespace com.osakishokai.osakigameengine.us
             else { InvalidateHits(); hitQueued = true; }
         }
 
+        // 移した写真の明るさの板。無ければ前の人の物を残さず、移した写真から測り直す
+        private void TakeMeter(RenderTexture from)
+        {
+            plateMeter = from;
+            if (from == null) photoQueued = true;
+            else if (photoMeter != null) VRCGraphics.Blit(from, photoMeter);
+        }
+
         // 人の板があればこの台へ写して使う。撮り直し不要なら true。
         public bool _TryCached(int pid)
         {
@@ -222,12 +230,12 @@ namespace com.osakishokai.osakigameengine.us
             {
                 AvatarRecorder q = peers[i];
                 if (q == null || q == this || q.platePid != pid || q.platePoseKey != key || q.plateSession == 0) continue;
+                EvacuatePlate(false); // この台の前の人の写真を、上書きする前に予備へ
                 VRCGraphics.Blit(q.atlas, atlas);
-                if (q.plateMeter != null && photoMeter != null) VRCGraphics.Blit(q.plateMeter, photoMeter);
+                TakeMeter(q.plateMeter);
                 platePid = pid; platePoseKey = key; plateSession = q.plateSession; plateUse = Time.time;
                 plateFoot0 = q.plateFoot0; plateFoot1 = q.plateFoot1;
                 plateHit = q.plateHit; plateHitCols = q.plateHitCols; plateHitRows = q.plateHitRows; plateHitCount = q.plateHitCount;
-                if (q.plateMeter != null) plateMeter = q.plateMeter;
                 ApplyPlate(pid, plateSession, plateHit, plateHitCols, plateHitRows, plateHitCount, plateFoot0, plateFoot1);
                 q.platePid = 0; q.plateSession = 0; q.plateHit = null; q.plateMeter = null;
                 Log("CACHE hit " + Whose(pid) + " from slot=" + q.slot);
@@ -236,14 +244,20 @@ namespace com.osakishokai.osakigameengine.us
             AvatarRecorder so = SpareOwner();
             if (so.sparePid == pid && so.sparePoseKey == key && so.spareSession != 0 && so.spareTex != null)
             {
-                VRCGraphics.Blit(so.spareTex, atlas);
-                if (so.spareMeter != null && photoMeter != null) VRCGraphics.Blit(so.spareMeter, photoMeter);
-                platePid = pid; platePoseKey = key; plateSession = so.spareSession; plateUse = Time.time;
-                plateFoot0 = so.spareFoot0; plateFoot1 = so.spareFoot1;
-                plateHit = so.spareHit; plateHitCols = so.spareHitCols; plateHitRows = so.spareHitRows; plateHitCount = so.spareHitCount;
-                plateMeter = so.spareMeter;
-                ApplyPlate(pid, plateSession, plateHit, plateHitCols, plateHitRows, plateHitCount, plateFoot0, plateFoot1);
+                RenderTexture from = so.spareTex, light = so.spareMeter;
+                int was = so.spareSession, hc = so.spareHitCols, hr = so.spareHitRows, hn = so.spareHitCount;
+                float f0 = so.spareFoot0, f1 = so.spareFoot1;
+                byte[] hit = so.spareHit;
+                bool swap = platePid > 0 && plateSession != 0; // この台の前の人と、予備の人を入れ替える
                 so.sparePid = 0; so.spareSession = 0; so.spareHit = null; so.spareMeter = null;
+                if (swap) { so.spareTex = null; EvacuatePlate(true); }
+                VRCGraphics.Blit(from, atlas);
+                TakeMeter(light);
+                if (swap) from.Release();
+                platePid = pid; platePoseKey = key; plateSession = was; plateUse = Time.time;
+                plateFoot0 = f0; plateFoot1 = f1;
+                plateHit = hit; plateHitCols = hc; plateHitRows = hr; plateHitCount = hn;
+                ApplyPlate(pid, plateSession, plateHit, plateHitCols, plateHitRows, plateHitCount, plateFoot0, plateFoot1);
                 Log("CACHE hit " + Whose(pid) + " from spare");
                 return true;
             }
@@ -360,16 +374,6 @@ namespace com.osakishokai.osakigameengine.us
             return ((rows - 1 - cell / cols) * 65 * cols + cell % cols) * 32 + 3;
         }
 
-        private bool HitSpan(int row, int left, int right)
-        {
-            int begin = left >> 3, end = right >> 3;
-            int lo = 255 << (left & 7), hi = 255 >> (7 - (right & 7));
-            if (begin == end) return (hitBits[row + begin * 4] & lo & hi) != 0;
-            if ((hitBits[row + begin * 4] & lo) != 0 || (hitBits[row + end * 4] & hi) != 0) return true;
-            for (int b = begin + 1; b < end; b++) if (hitBits[row + b * 4] != 0) return true;
-            return false;
-        }
-
         // 写真(撮った体の 1 枚目)の足の裏の高さ。上から 0〜1、見つからなければ 0
         private const int FootTry = 16; // 足の幅を調べる点の数
         public float _FootLine()
@@ -386,41 +390,6 @@ namespace com.osakishokai.osakigameengine.us
             if (start < 0) return false;
             int x = (int)(u * 64f), y = (int)(v * 64f);
             return (hitBits[start + y * cols * 32 + (x >> 3) * 4] & (1 << (x & 7))) != 0;
-        }
-
-        public bool HitColumn(int cell, float left, float right)
-        {
-            if (!(left <= right && left < 1f && right >= 0f)) return false;
-            int start = HitOffset(cell);
-            if (start < 0) return false;
-            return HitSpan(start + 64 * cols * 32, (int)(Mathf.Max(0f, left) * 64f),
-                Mathf.Min(63, (int)(Mathf.Min(1f, right) * 64f)));
-        }
-
-        public bool HitCircle(int cell, float u, float v, float radius)
-        {
-            if (radius == 0f) return HitPoint(cell, u, v);
-            if (!(radius > 0f && u + radius >= 0f && u - radius < 1f && v + radius >= 0f && v - radius < 1f)) return false;
-            int start = HitOffset(cell);
-            if (start < 0) return false;
-            int stride = cols * 32;
-            int x0 = (int)(Mathf.Max(0f, u - radius) * 64f);
-            int x1 = Mathf.Min(63, (int)(Mathf.Min(1f, u + radius) * 64f));
-            if (!HitSpan(start + 64 * stride, x0, x1)) return false;
-            int y0 = (int)(Mathf.Max(0f, v - radius) * 64f);
-            int y1 = Mathf.Min(63, (int)(Mathf.Min(1f, v + radius) * 64f));
-            float cx = u * 64f - 0.5f, cy = v * 64f - 0.5f;
-            float r = radius * 64f + 0.5f;
-            for (int y = y0; y <= y1; y++)
-            {
-                float sq = r * r - (y - cy) * (y - cy);
-                if (sq < 0f) continue;
-                float dx = Mathf.Sqrt(sq);
-                int a = Mathf.Max(x0, Mathf.CeilToInt(cx - dx));
-                int b = Mathf.Min(x1, Mathf.FloorToInt(cx + dx));
-                if (a <= b && HitSpan(start + y * stride, a, b)) return true;
-            }
-            return false;
         }
 
         private void InvalidateHits()
@@ -795,7 +764,7 @@ namespace com.osakishokai.osakigameengine.us
         private int lap, lapShots, refs;
         private bool[] done;
         private bool gone;
-        private float endAt, longest;
+        private float endAt, longest, wantEnd; // wantEnd = 2 周目から先で、まだ撮りたい最後の停止点が終わる時刻(周の頭から)
         private string missWhy="";
         private bool exposed, sampled, calibrated, firstRef, referenceReady;
         private Quaternion lowL,lowR,highL,highR,prevL,prevR;
@@ -998,7 +967,7 @@ namespace com.osakishokai.osakigameengine.us
             int lag = ServerMs()-sv;
             // 着席の引っかかりで基準(1秒)に間に合わなくても、2周目で全部撮れるので 9 秒まで受ける。
             if (!Utilities.IsValid(c) || slot<=0 || lag < -250 || lag > 9000 ||
-                (phase!=0 && (session==s || (phase!=4 && recPid!=c.playerId)))) return;
+                (phase!=0 && (session==s || (phase!=4 && recPid!=c.playerId && !c.isLocal)))) return; // 2 人が同時に座った時も、自分の端末では自分を撮る
             ReleaseShot();
             // 同じ人の撮り直しなら、前の写真を予備へ取っておく(撮り損ねたら Restore で戻す)。ほかの所に残る古い写真は使わせない。
             bool again = platePid == c.playerId && plateSession != 0;
@@ -1173,12 +1142,14 @@ namespace com.osakishokai.osakigameengine.us
                     // 本人は、印を読み終える(2 回失敗する)まで待つ。形が無いまま席へ戻さない。取っておける写真が撮れた時だけ ok
                     if(rPhase!=0){ if(!hitQueued && !hitPending) FinishRec(plateSession==session); }
                     // 見る側は本人が席を離れるまで待つ(本人が2周目の間に席を戻すと、撮影中の体が台の前に見える)。
-                    else if(gone || clock>=endAt+length+2f) Close();
+                    else if(gone || clock>=Mathf.Max(endAt,length)+length+2f) Close();
                     else ReleaseShot();
                 }
                 return;
             }
             if(lap>0 && lateCells==0){ EndTake(); return; }
+            // 撮りたい所を全部過ぎ、次の周へも行かないなら、残りを待たずに終える(どうしても撮れない姿の在る体が、毎回 1 周分待たされない)
+            if(lap>0 && clock>=wantEnd+.5f && LastLap()){ CountMiss(); EndTake(); return; }
             if(!calibrated)
             {
                 // 着席からアニメが始まるまでの遅れは端末で違う。時刻で決めず、アニメが1周する間は合図を待つ。
@@ -1206,7 +1177,7 @@ namespace com.osakishokai.osakigameengine.us
                 // 時計が体より先へ進んでいることがある。次の周の頭は合図だけなので、最後の停止点がまだ見えていないか少し待つ。
                 if(clock<length+.5f) return;
                 // この周で1つも増えなければ、もう1周しても撮れない。
-                if(lap+1>=Laps || gone || (lap>0 && shotCells==lapShots)){ EndTake(); return; }
+                if(LastLap()){ EndTake(); return; }
                 lap++; lapShots=shotCells;
                 Log("LAP "+lap+" miss="+lateCells+" longest="+longest.ToString("F3"));
                 clock-=length;
@@ -1236,6 +1207,18 @@ namespace com.osakishokai.osakigameengine.us
         {
             sampled=false;still=0;
             exposed=pose<frames.Length && (done[number] || (lap>0 && IsTuck(pose) && tuckCount>0));
+            if(lap>0) wantEnd=WantEnd();
+        }
+
+        private bool LastLap() { return lap+1>=Laps || gone || (lap>0 && shotCells==lapShots); }
+
+        private float WantEnd()
+        {
+            float end=0f;
+            int n=0;
+            for(int k=0;k<frames.Length;k++) for(int j=0;j<_Stops(k);j++,n++)
+                if(!done[n] && (!IsTuck(k) || tuckCount==0)) end=_TimeAt(k,j+1);
+            return end;
         }
 
         private void CountMiss()

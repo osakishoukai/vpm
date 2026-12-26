@@ -10,7 +10,7 @@ namespace com.osakishokai.osakigameengine.us
             return 416;
         }
         public static float _FadeTime() {
-            return ((float)(0.04f));
+            return ((float)(0.04d));
         }
         public static int _Add(int[] m, float[] len, int sound, int rank, float length, float level, int mark) {
             int n = m[0];
@@ -27,15 +27,12 @@ namespace com.osakishokai.osakigameengine.us
             return n;
         }
         public static void _Tune(float[] len, int ticket, int volume, int pitch) {
-            float rate = ((float)((pitch < 25 ? 25 : pitch > 300 ? 300 : pitch) / 100.0f));
+            float rate = ((float)((pitch < 25 ? 25 : pitch > 300 ? 300 : pitch) / 100.0d));
             len[ticket] = ((float)(len[ticket] / rate));
-            len[128 + ticket] = ((float)(len[128 + ticket] * (volume < 0 ? 0 : volume > 100 ? 100 : volume) / 100.0f));
+            len[128 + ticket] = ((float)((double)(len[128 + ticket]) * (volume < 0 ? 0 : volume > 100 ? 100 : volume) / 100.0d));
             len[256 + ticket] = rate;
         }
-        public static float _Rate(int[] m, float[] len) {
-            return len[256 + m[1]];
-        }
-        public static int _Pick(int[] m, float[] len, float[] from, float[] to, int at, float now, int room) {
+        public static int _Pick(int[] m, float[] len, double[] from, double[] to, int at, float now, int room) {
             int k = 8 + at * 4;
             int sound = m[k];
             int slot = -1;
@@ -57,7 +54,7 @@ namespace com.osakishokai.osakigameengine.us
                 }
                 busy++;
                 float off = ((float)(len[384 + i] - len[256 + m[1]]));
-                if (m[520 + i * 2] == sound && off < ((float)(0.05f)) && off > ((float)(-0.05f)) && OgePlay._FxSame(now, from[i])) same = true;
+                if (m[520 + i * 2] == sound && off < ((float)(0.05d)) && off > ((float)(-0.05d)) && OgePlay._FxSame(now, from[i])) same = true;
             }
             if (same) {
                 m[3] = 5;
@@ -86,7 +83,7 @@ namespace com.osakishokai.osakigameengine.us
             m[520 + slot * 2] = sound;
             m[521 + slot * 2] = m[k + 3];
             len[384 + slot] = len[256 + m[1]];
-            from[slot] = m[536 + slot] == 2 ? len[392 + slot] + OgeMix._FadeTime() : now;
+            from[slot] = m[536 + slot] == 2 ? (double)(len[392 + slot]) + OgeMix._FadeTime() : now;
             to[slot] = from[slot] + len[m[1]];
             len[(m[536 + slot] == 2 ? 408 : 400) + slot] = OgeMix._Gain(m, len);
             return slot;
@@ -97,7 +94,7 @@ namespace com.osakishokai.osakigameengine.us
         public static int _Due(int[] m, float[] len, float now) {
             for (int i = 0; i < 8; i++) {
                 int how = m[536 + i];
-                if (how == 0 || now - len[392 + i] < OgeMix._FadeTime()) continue;
+                if (how == 0 || (double)(now) - len[392 + i] < OgeMix._FadeTime()) continue;
                 m[536 + i] = 0;
                 m[7] = how - 1;
                 if (how == 2) len[400 + i] = len[408 + i];
@@ -110,7 +107,7 @@ namespace com.osakishokai.osakigameengine.us
         }
         public static float _Level(int[] m, float[] len, int slot, float now) {
             if (m[536 + slot] == 0) return len[400 + slot];
-            float left = ((float)(1 - (now - len[392 + slot]) / OgeMix._FadeTime()));
+            float left = ((float)(1 - ((double)(now) - len[392 + slot]) / OgeMix._FadeTime()));
             return left > 0 ? ((float)(len[400 + slot] * left)) : 0;
         }
         public static float _Gain(int[] m, float[] len) {
@@ -128,7 +125,7 @@ namespace com.osakishokai.osakigameengine.us
         public static int _NoteSize() {
             return 820;
         }
-        public static void _Frame(int[] m, float[] len, float[] from, float[] to, int[] ask, float[] how, int[] note, float[] loud, float now, int room) {
+        public static void _Frame(int[] m, float[] len, double[] from, double[] to, int[] ask, float[] how, int[] note, float[] loud, float now, int room) {
             bool on = OgeLevel._Se(loud);
             bool open = on && room > 0 && OgeLevel._Goal(loud) > 0;
             note[0] = 0;
@@ -170,18 +167,18 @@ namespace com.osakishokai.osakigameengine.us
             note[k + 2] = more;
             note[0] = note[0] + 1;
         }
-        public static void _Quiet(int[] m, float[] to, int[] note) {
+        public static void _Quiet(int[] m, double[] to, int[] note) {
             note[0] = 0;
             for (int i = 0; i < m[0]; i++) OgeMix._Tell(note, m[11 + i * 4], 4, 0);
             OgeMix._Clear(m);
             for (int i = 0; i < 8; i++) OgeMix._Free(m, to, i);
         }
-        public static void _Lost(int[] m, float[] from, int slot, float now) {
+        public static void _Lost(int[] m, double[] from, int slot, float now) {
             m[5] = m[521 + slot * 2];
             m[7] = 1;
             m[6] = ((int)((now - from[slot]) * 100));
         }
-        public static int _Trim(int[] m, float[] len, float[] from, float[] to, float now, int room) {
+        public static int _Trim(int[] m, float[] len, double[] from, double[] to, float now, int room) {
             int busy = 0;
             for (int i = 0; i < 8; i++) if (to[i] > now) busy++;
             m[5] = 0;
@@ -195,7 +192,7 @@ namespace com.osakishokai.osakigameengine.us
             }
             return slot;
         }
-        public static void _Free(int[] m, float[] to, int slot) {
+        public static void _Free(int[] m, double[] to, int slot) {
             to[slot] = 0;
             m[520 + slot * 2] = 0;
             m[521 + slot * 2] = 0;

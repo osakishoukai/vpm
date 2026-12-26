@@ -47,8 +47,14 @@ namespace com.osakishokai.osakigameengine.editor
         internal static bool Fit(OgeDeck deck)
         {
             var game=deck.transform.parent;
-            if(!game||OgeFrame.HoldOf(game)||!deck.topSpot||deck.topSpots==null||deck.topSpots.Length==0||deck.topSpots.Length>deck.chairs.Length-OgeDeck.TopFirst)return false;
+            if(!game||OgeFrame.HoldOf(game)||!deck.topSpot||deck.chairs==null||deck.chairs.Length<=OgeDeck.TopFirst||deck.topSpots!=null&&deck.topSpots.Length>deck.chairs.Length-OgeDeck.TopFirst)return false;
             float s=game.lossyScale.y;if(s<.01f)return false;
+            if(deck.topSpots==null||deck.topSpots.Length==0){
+                // 帯ごとの行き先と天板の縁を持たない、前に組んだ台。どの台も持つ「初めに座る帯の行き先」から縁を戻し、下の計算に乗せる
+                var made=PrefabUtility.GetCorrespondingObjectFromSource(game);float size=made?made.lossyScale.y:1f;
+                if(size<.01f||Mathf.Abs(s-size)<1e-3f)return false; // 組んだ時の大きさのままなら、そのままで合っている
+                deck.topSpots=new Vector3[0];deck.topEdge=OgeSeatTop.EdgeOf(deck.topSpot.localPosition,deck.topSpot.localEulerAngles.y,size);
+            }
             var head=new Vector3(0,OgeBus.ScreenCenterY,OgeBus.SeatZ);
             var edge=(deck.topEdge-head)*s;float yaw=Mathf.Atan2(-edge.x,-edge.z)*Mathf.Rad2Deg,high=OgeSeatTop.High(s);
             OgeSeatTop.RootT(edge,yaw,Vector3.down*high,OgeSeatTop.H[OgeSeatTop.Mid],high,out var hips);

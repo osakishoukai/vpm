@@ -330,6 +330,20 @@ float _OgePull;
 sampler2D_float _PhotoMeter;
 #define sampleAt(s,u) tex2Dlod(s,float4((u).x,1.0-(u).y,0.,0.))
 float atan2G(float y,float x){return atan2(y,abs(x)+abs(y)<1e-30?1.:x);}
+#if defined(SHADER_API_GLES3)
+float _OgeNil;
+#define OGE_NIL _OgeNil
+#else
+#define OGE_NIL 0.
+#endif
+#if defined(SHADER_API_D3D11) || defined(OGE_D3D)
+#define OGE_STAY(v) if((v)>1e9)discard
+#define OGE_STAYED(c) (c)
+#else
+static float ogeStay=0.;
+#define OGE_STAY(v) ogeStay=(v)
+#define OGE_STAYED(c) ((c)+(ogeStay>1e9?1.:0.))
+#endif
 float ogeDen(float b){return abs(b)<1e-6?1e-6:b;}
 float2 ogeDen(float2 b){return float2(ogeDen(b.x),ogeDen(b.y));}
 float3 ogeDen(float3 b){return float3(ogeDen(b.x),ogeDen(b.y),ogeDen(b.z));}
@@ -343,11 +357,8 @@ float4 state(int i){return tex2Dlod(_Data,float4((i+.5)/OGE_WIDTH,.5,0.,0.));}
 static float4 ogeStep;
 static float4 ogeStepAt;
 static float2 ogeDots;
-static float4 ogeFaceStep;
 float2 ogePixel(float2 k){return (abs(ogeStep.xy)+abs(ogeStep.zw))*abs(k);}
 float2 ogePixelAt(float2 k){return (abs(ogeStepAt.xy)+abs(ogeStepAt.zw))*abs(k);}
-float4 boardStep(){return ogeFaceStep;}
-void boardFlat(float2 k){ogeFaceStep=ogeStep*float4(k,k);}
 float4 ogePixelStep(){return ogeStep;}
 float ogeEdge(float x){return clamp(x+.5,0.,1.);}
 float ogeEdgeAt(float d,float wide,float soft){
@@ -358,4 +369,4 @@ float ogeEdgeAt(float d,float wide,float soft){
 float ogeCut(float d){return ogeEdgeAt(d,(ogeDots.x+ogeDots.y)*.5,0.);}
 static float4 ogeRimNow;
 static float4 ogeCastNow;
-void ogeBegin(float4 uvStep,float4 atStep,float2 size){ogeStep=uvStep;ogeStepAt=atStep;ogeDots=ogePixel(size);ogeFaceStep=uvStep;}
+void ogeBegin(float4 uvStep,float4 atStep,float2 size){OGE_STAY(dot(uvStep,float4(1.,1.,1.,1.))+dot(atStep,float4(1.,1.,1.,1.)));ogeStep=uvStep;ogeStepAt=atStep;ogeDots=ogePixel(size);}

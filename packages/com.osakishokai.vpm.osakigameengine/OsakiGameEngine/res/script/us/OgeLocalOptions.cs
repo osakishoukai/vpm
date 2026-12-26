@@ -16,7 +16,7 @@ namespace com.osakishokai.osakigameengine.us
         // 前の版の設定。作者が変えた値を 2 本へ移す(OgeVolumeMove)時に読むだけ
         [HideInInspector] public bool muteMusic,muteEffect;
         [HideInInspector] public float gameLevel=.16f;
-        public const float Quiet=.20f;   // 卓(OgeBoard)の大きさ。スライドの真ん中と同じ
+        public const float Quiet=.20f;   // スライドの真ん中と同じ
         private const float Reach=6f;    // 音が 0 になる距離(m。画面の真ん中から)。台を縮めても縮めない。ほかの距離は、これからの割合(OgeHall)
         public AudioSource[] worldMusic=new AudioSource[0];
         [HideInInspector] public OgeWorldMute[] gates=new OgeWorldMute[0];
@@ -61,14 +61,9 @@ namespace com.osakishokai.osakigameengine.us
             var game=Game();
             device=game!=null&&game.deck!=null?game.deck._Kind(inputCode,mobilePlatform,headset):OgeExit.DeviceKind(inputCode,mobilePlatform,headset);
             controller=OgeExit.IsController(device,inputCode);
-            if(device==1&&!boardHeld)vrJump=OgeExit.VrJumpIcon(inputCode);
+            if(device==1)vrJump=OgeExit.VrJumpIcon(inputCode);
+            if(before!=device)layoutStamp=-1; // 札の置き方は端末でも変わる。OS の印は、端末が替わっただけでは増えない
             DeviceChanged(before!=device);
-        }
-        // 手に盤を持つ間は、案内の鍵の札を盤のトリガー(絵の番号 2)にする
-        private bool boardHeld;
-        public void _Holding(bool on){
-            boardHeld=on;
-            vrJump=on?2:OgeExit.VrJumpIcon(OgeExit.LastInputCode());
         }
         public void _Device(){
             mobilePlatform=OgeExit.IsMobilePlatform();
@@ -81,7 +76,8 @@ namespace com.osakishokai.osakigameengine.us
         public void _Open()
         {
             ready=true;
-            Host().bus.bgm=true;Host().bus.se=true;
+            bool first=OgeMenu._SoundFirst();
+            Host().bus.bgm=first;Host().bus.se=first;
             Host().music.mute=false;Host().voice.mute=false;
             if(speaker!=null)speaker.SetActive(false);
             if(joinBtn!=null)joinBtn.SetActive(false);
@@ -108,8 +104,10 @@ namespace com.osakishokai.osakigameengine.us
             if(!ready||!dataReady)return;
 
             _ReadBest();
-            if(BestScore(false)>written){written=BestScore(false);PlayerData.SetInt(ScoreKey(false),written);}
-            if(BestScore(true)>assisted){assisted=BestScore(true);PlayerData.SetInt(ScoreKey(true),assisted);}
+            int best=(int)OgePlay._BestMerge(written,BestScore(false));
+            if(best!=written){written=best;PlayerData.SetInt(ScoreKey(false),written);}
+            int helped=(int)OgePlay._BestMerge(assisted,BestScore(true));
+            if(helped!=assisted){assisted=helped;PlayerData.SetInt(ScoreKey(true),assisted);}
         }
         private void World(bool on)
         {
@@ -127,7 +125,7 @@ namespace com.osakishokai.osakigameengine.us
             if(hear==0&&!sounding)return;
             int was=hear;
             hear=OgeHall._Hear(sounding,distance,Host().music.maxDistance,hear);
-            if((was>0)!=(hear>0))World(OgePlay._WorldMute(Tune(),owner,visitor,halted,hear));
+            if((was>0)!=(hear>0))World(OgeHall._WorldMute(Tune(),owner,visitor,halted,hear));
         }
         protected void OnDisable(){World(false);}
         // 台の戻し(OgeDeck.GiveBack)から。ゲームが止まっていても、止めたワールドの BGM を返す。ゲームが動いていれば、次の _State で決め直す
@@ -146,37 +144,31 @@ namespace com.osakishokai.osakigameengine.us
             float full=OgeHall._Full(Reach);
             d.voice.minDistance=full;d.music.minDistance=full;d.voice.maxDistance=Reach;d.music.maxDistance=Reach;d._Levels();
 
-            World(OgePlay._WorldMute(Tune(),owner,visitor,halted,hear));
+            World(OgeHall._WorldMute(Tune(),owner,visitor,halted,hear));
             if(bar.activeSelf)LayoutControls();
         }
         public void _State(int id,int run,int mode,bool paused)
         {
             if(!ready)return;
             bool mine=PlayingHere();
-            if(owner==mine&&peer==id&&session==run&&stage==mode&&halted==paused)return;
-            if(peer!=id||session!=run||stage!=mode||paused!=halted||owner!=mine){
-                guiding=false;guide.SetActive(false);
-                if(stage!=mode||peer!=id||session!=run)HideToast();
-            }
+            int turn=OgeHall._Turn(owner,mine,peer,id,session,run,stage,mode,halted,paused);
+            if(turn==0)return;
+            guiding=false;guide.SetActive(false);
+            if((turn&2)!=0)HideToast();
             layoutStamp=-1;
             owner=mine;peer=id;session=run;stage=mode;halted=paused;
-            visitor=!owner&&id>=0;
-            bar.SetActive(visitor);
-            if(speaker!=null&&owner)speaker.SetActive(false);
-            if(settingsBtn!=null)settingsBtn.SetActive(false);
+            visitor=OgeHall._Visitor(owner,id);
             var h=Host();
-            if(h!=null&&h.photoBoard!=null){
-                if(h.photoBoard._IsShowing()){
-                    if(speaker!=null)speaker.SetActive(false);
-                    if(bar!=null)bar.SetActive(false);
-                }
-            }
+            bool photo=h!=null&&h.photoBoard!=null&&h.photoBoard._IsShowing();
+            bar.SetActive(OgeHall._BarShown(visitor,photo));
+            if(speaker!=null&&OgeHall._SpeakerHidden(owner,photo))speaker.SetActive(false);
+            if(settingsBtn!=null)settingsBtn.SetActive(false);
             LayoutControls();
             _Audio();
         }
         // 既存 prefab の透明な入力面。配置は OS が貸した札の矩形だけを使う。
         protected void _PlaceInputs(Transform pad){
-            var state=Game().os;
+            var game=Game();
             for(int i=0;i<pad.childCount;i++){
                 var tr=pad.GetChild(i);
                 if(tr.GetComponent<CanvasGroup>()==null)continue;
@@ -186,11 +178,9 @@ namespace com.osakishokai.osakigameengine.us
                     if(tr.GetComponent<CanvasGroup>().alpha==0f)tr.gameObject.SetActive(false);
                     continue;
                 }
-                int id=OgeMenu._Slot(state,slot);
-                tr.gameObject.SetActive(id>=0);
-                if(id<0)continue;
-                var rect=OgeBus.UiRect(OgeMenu._View(state),id,OgeMenu._Device(state));
-                rect.y+=OgeMenu._Shift(state,id);
+                var rect=game._Knob(slot);
+                tr.gameObject.SetActive(rect.z>0f);
+                if(rect.z<=0f)continue;
                 OgeBus.PlacePhoneRect(tr.GetComponent<RectTransform>(),rect);
             }
         }
@@ -214,21 +204,19 @@ namespace com.osakishokai.osakigameengine.us
             return boardCache!=null?boardCache._MenuState():0;
         }
         public int _WatchFlags(int boardState){
-            if((boardState&2)!=0)return -2;
-            if((boardState&4)!=0)return -3;
-            return OgeMenu._Watch(visitor,allowCheer&&OgePlay._Cheer(stage,halted),
-                OgeMenu._Sound(busCache!=null&&busCache.bgm,busCache!=null&&busCache.se),OgePlay._Send(sentPlayer==peer,sentRun==session));
+            return OgeHall._WatchOver(boardState,OgeHall._Watch(visitor,allowCheer&&OgePlay._Cheer(stage,halted),
+                OgeMenu._Sound(busCache!=null&&busCache.bgm,busCache!=null&&busCache.se),OgePlay._Send(sentPlayer==peer,sentRun==session)));
         }
         private int layoutStamp=-1;
         private void Surface(GameObject panel,int channel){
             if(panel==null)return;
             if(OgeExit.IsLocalVr()){panel.SetActive(false);return;}
             var state=Game().os;
-            int id=OgeMenu._Surface(state,channel);
+            int id=OgeHall._Surface(state,channel);
             bool on=id>=0;
             panel.SetActive(on);
             if(!on)return;
-            OgeBus.PlaceGameRect(panel.GetComponent<RectTransform>(),Host().transform.parent,OgeBus.UiRect(OgeMenu._View(state),id,OgeMenu._Device(state)));
+            OgeBus.PlaceGameRect(panel.GetComponent<RectTransform>(),Host().transform.parent,OgeUiLayout.UiRect(OgeMenu._View(state),id,device));
             // 元の板は最初から透明な当たり面だけ。絵と字は画面の 822〜824 行で描く。
         }
         public void _LayoutControls(){layoutStamp=-1;if(Game()==null||!Game().own)LayoutControls();}
@@ -249,7 +237,7 @@ namespace com.osakishokai.osakigameengine.us
             Surface(guideBtn,2);
             Surface(joinBtn,4);
         }
-        public virtual Vector2 _ControlsBand(){return new Vector2(OgeBus.ControlsBandY0,OgeBus.ControlsBandY1);}
+        public virtual Vector2 _ControlsBand(){return new Vector2(OgeUiLayout.ControlsBandY0,OgeUiLayout.ControlsBandY1);}
         public void _Speaker(){WatchPress(0);}
         public void _Cheer(){WatchPress(1);}
         public void _Guide(){
@@ -259,26 +247,27 @@ namespace com.osakishokai.osakigameengine.us
         private void WatchPress(int channel){
             if(owner)return;
             var game=Game();
-            int id=OgeMenu._Surface(game.os,channel);
+            int id=OgeHall._Surface(game.os,channel);
             if(id>=0)game._PointPress(id);
         }
         public void _ApplyWatch(int op){
             if(owner)return;
             var game=Game();
-            if(op==19){
+            int act=OgeHall._WatchAct(op,sentPlayer==peer,sentRun==session);
+            if((act&1)!=0){
                 var d=Host();
-                bool sound=OgeMenu._Sound(d.bus.bgm,d.bus.se);
-                d.bus.bgm=!sound;d.bus.se=!sound;
+                bool sound=OgeMenu._SoundFlip(d.bus.bgm,d.bus.se);
+                d.bus.bgm=sound;d.bus.se=sound;
                 _Audio();
-                bool restart=OgeMenu._Restart(visitor,halted,d.bus.bgm,d.music.isPlaying);
+                bool restart=OgeHall._Restart(visitor,halted,d.bus.bgm,d.music.isPlaying);
                 if(restart)d._SongStart();
             }
-            if(op==3||op==17){
+            if((act&2)!=0){
                 guiding=!guiding;
                 guide.SetActive(guiding);
                 ShowGuide(OgeExit.IsLocalVr());
             }
-            if(op==20&&OgePlay._Send(sentPlayer==peer,sentRun==session)){
+            if((act&4)!=0){
                 sentPlayer=peer;sentRun=session;
                 game._SendCheer(peer,session);
             }
@@ -308,15 +297,15 @@ namespace com.osakishokai.osakigameengine.us
         private void HideToast(){noticeOn=false;}
         protected void WriteNotice(Color[] row)
         {
-            if(!noticeOn){row[OgeExit.RowCheer]=Color.clear;return;}
-            row[OgeExit.RowCheer]=new Color(Time.time-noticeBorn,1f,0f,0f);
-            System.Array.Copy(noticeName,0,row,OgeExit.RowCheerName,noticeName.Length);
+            if(!noticeOn){row[OgePanel.RowCheer]=Color.clear;return;}
+            row[OgePanel.RowCheer]=new Color(Time.time-noticeBorn,1f,0f,0f);
+            System.Array.Copy(noticeName,0,row,OgePanel.RowCheerName,noticeName.Length);
         }
         // 止まっている画面(題・中断)でも動くよう、出ている間だけ画面を描き直させる。
         // 基底クラスの Update は UdonSharp の子プログラムに入らないので、遅延イベントで刻む。
         public void _NoticeTick()
         {
-            if(!OgeViewOs._Notice(Time.time-noticeBorn))HideToast();
+            if(!OgeCheer._Notice(Time.time-noticeBorn))HideToast();
             Game().SendCustomEvent("_RefreshUi");
             if(noticeOn)SendCustomEventDelayedFrames(nameof(_NoticeTick),1);
         }

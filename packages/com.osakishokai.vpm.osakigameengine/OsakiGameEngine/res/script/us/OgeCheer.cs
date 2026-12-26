@@ -32,8 +32,14 @@ namespace com.osakishokai.osakigameengine.us
             q[1] = waiting;
             return who;
         }
-        public static void _CheerLanded(int[] q, int frame, int gap) {
-            q[2] = frame + gap;
+        public static void _CheerLanded(int[] q, int frame) {
+            q[2] = frame + 360;
+        }
+        public static bool _CheerSend(bool allow, bool own, bool samePeer, bool sameRun) {
+            return allow && !own && samePeer && sameRun;
+        }
+        public static bool _Notice(float age) {
+            return age < 3.5d;
         }
     }
 }

@@ -12,30 +12,12 @@ namespace com.osakishokai.osakigameengine.us
         public static int _Room() {
             return 2004;
         }
-        public static int _Chunk() {
-            return 160;
-        }
-        public static int _Parts(int size) {
-            return ((int)((size + 159) / 160));
-        }
-        public static int _All(int size) {
-            return (1 << OgeBodyOs._Parts(size)) - 1;
-        }
-        public static bool _Fits(int part, int size, int count) {
-            return size > 0 && size <= 2004 && part >= 0 && part < OgeBodyOs._Parts(size) && count == (part + 1 < OgeBodyOs._Parts(size) ? 160 : size - part * 160);
-        }
-        public static int _Flag(int id) {
-            return id << 4;
-        }
-        public static int _FlagId(int flag) {
-            return (flag >> 4) & 268435455;
-        }
         public static int _FootRow(float line) {
-            int y = ((int)(line * 64.0f + 0.5f));
+            int y = ((int)(line * 64.0d + 0.5d));
             return y < 33 || y > 64 ? 52 : y;
         }
         public static float _Foot(int[] d) {
-            return ((float)(((d[0] >> 7) & 127) / 64.0f));
+            return ((float)(((d[0] >> 7) & 127) / 64.0d));
         }
         public static int _Cells(int[] d) {
             int n = d[0] & 127;

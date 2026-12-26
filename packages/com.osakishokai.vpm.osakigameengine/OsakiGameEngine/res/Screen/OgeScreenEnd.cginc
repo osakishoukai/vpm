@@ -89,9 +89,6 @@
 #ifndef OGE_P_2003
 #define OGE_P_2003 (piece==-2003)
 #endif
-#ifndef OGE_P_2014
-#define OGE_P_2014 (piece==-2014)
-#endif
 #ifndef OGE_P_2031
 #define OGE_P_2031 (piece==-2031)
 #endif
@@ -116,9 +113,6 @@
 #ifndef OGE_P_2033
 #define OGE_P_2033 (piece==-2033)
 #endif
-#ifndef OGE_P_2019
-#define OGE_P_2019 (piece==-2019)
-#endif
 #ifndef OGE_P_2006
 #define OGE_P_2006 (piece==-2006)
 #endif
@@ -127,9 +121,6 @@
 #endif
 #ifndef OGE_P_2043
 #define OGE_P_2043 (piece==-2043)
-#endif
-#ifndef OGE_P_80
-#define OGE_P_80 (piece==-80)
 #endif
 #ifndef OGE_P_16
 #define OGE_P_16 (piece==-16)
@@ -157,10 +148,10 @@ int ogeResValue(){
 Quad ogeResTitle(int n_j){
     Quad r_=off();
     int c_=0;
-    float4 c0_=float4(0.,0.,0.,0.);
-    float f0_=0.;
-    float f1_=0.;
-    float f2_=0.;
+    float4 c0_=float4(OGE_NIL,OGE_NIL,OGE_NIL,OGE_NIL);
+    float f0_=OGE_NIL;
+    float f1_=OGE_NIL;
+    float f2_=OGE_NIL;
     int i0_=0;
     int i1_=0;
     int i2_=0;
@@ -202,7 +193,7 @@ Quad ogeResTitle(int n_j){
     return r_;
 }
 float ogeResNumW(float n_lo,float n_hi,float n_high){
-    float r_=0.;
+    float r_=OGE_NIL;
 #if (ORS_CURVED==1)
     {
         r_=(ctNumWidth(ctDigits(floor((n_hi+0.25)),floor((n_lo+0.25))),true)*(n_high/1024.));
@@ -228,7 +219,7 @@ Quad ogeResNum(float n_lo,float n_hi,float n_x,float n_y,float n_high,int n_look
     return r_;
 }
 float ogeResArc(float n_u){
-    return (((n_u<0.)||(n_u>1.))?0.:sin((n_u*3.1415927)));
+    return (((n_u<0.)||(n_u>1.))?OGE_NIL:sin((n_u*3.1415927)));
 }
 float ogeResTurn(float n_s,float n_every){
     return ((n_s/ogeDen(n_every))-floor((n_s/ogeDen(n_every))));
@@ -241,12 +232,12 @@ Quad ogeResHero(int n_j,int n_rank,float n_x,float n_foot,float n_high,float n_s
         float4 n_b=orsActTo(n_rank);
         int n_kind=int(floor(n_a.x+.5));
         float n_s=max(n_s0,0.);
-        float n_up=0.;
-        float n_dx=0.;
-        float n_rot=0.;
-        float n_lean=0.;
+        float n_up=OGE_NIL;
+        float n_dx=OGE_NIL;
+        float n_rot=OGE_NIL;
+        float n_lean=OGE_NIL;
         float n_sy=1.;
-        float n_air=0.;
+        float n_air=OGE_NIL;
         bool n_two=false;
         bool n_hands=((n_kind<4)||(n_kind==11));
         if((n_kind==0)){
@@ -259,7 +250,7 @@ Quad ogeResHero(int n_j,int n_rank,float n_x,float n_foot,float n_high,float n_s
             float n_u=ogeResTurn(n_s,2.2);
             n_air=(n_u/0.36);
             n_up=(24.*ogeResArc(n_air));
-            n_rot=((n_air<.9995)?(0.16*sin((n_air*6.2831853))):0.);
+            n_rot=((n_air<.9995)?(0.16*sin((n_air*6.2831853))):OGE_NIL);
             n_sy=(1.-(0.1*ogeResArc(((n_u-0.36)/0.12))));
         }
         if((n_kind==2)){
@@ -314,7 +305,7 @@ Quad ogeResHero(int n_j,int n_rank,float n_x,float n_foot,float n_high,float n_s
         else {
             float n_from=(n_two?n_b.x:n_a.y);
             float n_frames=(n_two?n_b.y:n_a.z);
-            r_=ogeHeroAct((n_from+(n_hands?floor((n_frames*(((n_air>0.2)&&(n_air<0.7))?0.25:0.5))):0.)),(n_x+n_dx),(n_foot-n_up),n_high,n_sy,n_rot,n_lean);
+            r_=ogeHeroAct((n_from+(n_hands?floor((n_frames*(((n_air>0.2)&&(n_air<0.7))?0.25:0.5))):OGE_NIL)),(n_x+n_dx),(n_foot-n_up),n_high,n_sy,n_rot,n_lean);
         }
     }
 #else
@@ -351,12 +342,12 @@ Quad ogeResPanel(int n_j,int n_tier,float n_x,float n_y,float n_w,float n_h,floa
 Quad ogeResRecord(int n_j,float n_x,float n_y,float n_k,float n_t,float n_a){
     Quad r_=off();
     int c_=0;
-    float f0_=0.;
-    float f1_=0.;
-    float f2_=0.;
-    float f3_=0.;
-    float f4_=0.;
-    float f5_=0.;
+    float f0_=OGE_NIL;
+    float f1_=OGE_NIL;
+    float f2_=OGE_NIL;
+    float f3_=OGE_NIL;
+    float f4_=OGE_NIL;
+    float f5_=OGE_NIL;
     int i0_=0;
     int i1_=0;
     float n_w=(284.*n_k);
@@ -401,23 +392,23 @@ Quad ogeResCard(int n_j0){
     float n_rankY=(n_alone?220.:(n_stage?((n_tier>=3)?148.:144.):216.));
     float n_rankLabelY=max(42.,((n_rankY-n_pad)-16.));
     float n_lineY=(n_alone?max(322.,((n_rankY+n_pad)+24.)):(n_stage?max(float(((n_tier>=3)?250:228)),((n_rankY+n_pad)+28.)):max(312.,((n_rankY+n_pad)+28.))));
-    float n_restN=float(n_j0);
-    float n_partN=0.;
+    float n_j_f=float(n_j0);
+    float n_part_f=OGE_NIL;
     bool n_found=false;
     {[loop] for(float at_n_i=0.;at_n_i<17.5;at_n_i+=1.){int n_i=int(at_n_i+.5);
-        float n_c=float(orsCount(n_i));
+        float n_c_f=float(orsCount(n_i));
         if((!n_found)){
-            if((n_restN<n_c)){
+            if((n_j_f<n_c_f)){
                 n_found=true;
             }
             else {
-                n_restN=(n_restN-n_c);
-                n_partN=(n_partN+1.);
+                n_j_f=(n_j_f-n_c_f);
+                n_part_f=(n_part_f+1.);
             }
         }
     }}
-    int n_j=int((n_restN+0.5));
-    int n_part=int((n_partN+0.5));
+    int n_j=int((n_j_f+0.5));
+    int n_part=int((n_part_f+0.5));
     bool n_over=(((ORS_ART==1)&&(n_part==2))&&(n_j>=48));
     float n_open=ogeResEase((n_t/0.24));
     float n_cardY=(n_py+(12.*(1.-n_open)));
@@ -524,8 +515,8 @@ Quad ogeResCard(int n_j0){
         }
 #if (ORS_CURVED==1)
         {
-            float n_unitR=0.;
-            float n_unitW=((ORS_UNIT>0.)?((ORS_UNIT+8.)*1.5):0.);
+            float n_unitR=OGE_NIL;
+            float n_unitW=((ORS_UNIT>0.)?((ORS_UNIT+8.)*1.5):OGE_NIL);
 #if (ORS_UNIT_TYPE==1)
             {
                 n_unitR=(((ctWidth(ORS_UNIT_WORD)/1024.)*0.54)+0.1);
@@ -533,7 +524,7 @@ Quad ogeResCard(int n_j0){
             }
 #endif
             float n_refW=max(0.01,ogeResNumW(n_n.x,n_n.y,1.));
-            float n_high=min(82.,(((n_W-10.)-((ORS_UNIT_TYPE==1)?0.:((ORS_UNIT+8.)*1.5)))/ogeDen((n_refW+n_unitR))));
+            float n_high=min(82.,(((n_W-10.)-((ORS_UNIT_TYPE==1)?OGE_NIL:((ORS_UNIT+8.)*1.5)))/ogeDen((n_refW+n_unitR))));
             float n_edge=((n_px-((((n_refW*n_high)+(n_unitR*n_high))+n_unitW)*0.5))+(n_refW*n_high));
             if(((n_part==6)&&(n_t>=0.1))){
                 float n_gold=sat(((n_t-0.72)/0.25));
@@ -562,7 +553,7 @@ Quad ogeResCard(int n_j0){
 #else
         {
             float n_digits=(ogeResLen(n_n.x,n_n.y)*8.);
-            float n_small=((ORS_UNIT>0.)?0.34:0.);
+            float n_small=((ORS_UNIT>0.)?0.34:OGE_NIL);
             float n_wide=(n_digits+(n_small*(ORS_UNIT+6.)));
             float n_s=min(4.75,((n_W-10.)/ogeDen(n_wide)));
             float n_edge=((n_px-((n_wide*n_s)*0.5))+(n_digits*n_s));
@@ -734,7 +725,7 @@ Quad ogeResultPart(int n_j){
 }
 #endif
 #ifdef OGE_K_GUIDE
-float ogeGuideWidth(int w,int from,int n,int half0){float a=0.;[loop] for(float at=0.;at<9.5;at+=1.){int i=int(at+.5);if(i<n)a+=ogeGlyphAdvance(ogeTextGlyph(0,w,from+i),half0);}return a;}
+float ogeGuideWidth(int w,int from,int n,int half0){float a=OGE_NIL;[loop] for(float at=0.;at<9.5;at+=1.){int i=int(at+.5);if(i<n)a+=ogeGlyphAdvance(ogeTextGlyph(0,w,from+i),half0);}return a;}
 Quad ogeGuideChar(int w,int from,int n,int k,float x,float y,float s,float4 tint){
     if(k>=n)return off();
     int half0=ogeTextHalf();
@@ -753,7 +744,7 @@ Quad ogeGuidePart(int j){
     float4 cap=OGE_K_GUIDE_CAP;
     float2 txt=OGE_K_GUIDE_TXT;
     float3 pic=OGE_K_GUIDE_PIC;
-    float gap=cap.w>0.?14.:0.;
+    float gap=cap.w>0.?14.:OGE_NIL;
     float x0=320.-(cap.z+gap+cap.w)*.5+cap.z*.5,x1=320.+(cap.z+gap+cap.w)*.5-cap.w*.5;
     if(k<2){
         if(dev>0){if(k==1)return off();q=box(-92,float2(320.,cy),float2(66.,66.),0.,float4(1.,1.,1.,1.));q.tag.z=dev==1?pic.y:dev==2?pic.x:pic.z;return q;}
@@ -768,7 +759,7 @@ Quad ogeGuidePart(int j){
     }
     int from=int(cap.x+cap.y),nn=int(txt.x),ns=int(txt.y);
     if(k<25){
-        int i=(k-9)/2;bool body=k-9-i*2==1;float sh=body?0.:2.,y=cy-(ns>0?14.:0.);
+        int i=(k-9)/2;bool body=k-9-i*2==1;float sh=body?OGE_NIL:2.,y=cy-(ns>0?14.:OGE_NIL);
         return ogeGuideChar(w,from,nn,i,635.+sh,y+sh,2.,body?rgba(OGE_C_fff8e1,1.):rgba(OGE_C_0c0824,.9));
     }
     if(k<35)return ogeGuideChar(w,from+nn,ns,k-25,635.,cy+19.,1.25,rgba(OGE_C_ffe28a,1.));
@@ -783,11 +774,11 @@ Quad ogeCoachRow(int j){
     int mask=int(b.y+.5),seen=v-(v/512)*512,fresh=v/512-(v/262144)*512,r=int(b.x+.5),way=int(b.w+.5);
     bool did=(seen&mask)!=0;
     if(mask==0||(did&&(fresh&mask)==0))return off();
-    float age=did?float(v/262144)/63.:0.,gone=smoothstep(.62,1.,age),fade=1.-gone,s=a.w,mid=OGE_K_COACH_Y-14.*gone;
-    float clock=state(ROW_OS_MENU_DEVICE).z*.001,thin=did?1.:clock>0.?1.-smoothstep(2.6,3.2,clock):0.,ink=.68+.32*thin;
+    float age=did?float(v/262144)/63.:OGE_NIL,gone=smoothstep(.62,1.,age),fade=1.-gone,s=a.w,mid=OGE_K_COACH_Y-14.*gone;
+    float clock=state(ROW_OS_MENU_DEVICE).z*.001,thin=did?1.:clock>0.?1.-smoothstep(2.6,3.2,clock):OGE_NIL,ink=.68+.32*thin;
     float beat=ogeTime()*.75+float(n)*.3;beat-=floor(beat);
-    float push=did?0.:smoothstep(.08,.16,beat)*(1.-smoothstep(.34,.44,beat)),back0=did?0.:smoothstep(.56,.64,beat)*(1.-smoothstep(.82,.92,beat));
-    float lean=way==0?0.:way==3||way==5?-push:way==4||way==6?push:back0-push;
+    float push=did?OGE_NIL:smoothstep(.08,.16,beat)*(1.-smoothstep(.34,.44,beat)),back0=did?OGE_NIL:smoothstep(.56,.64,beat)*(1.-smoothstep(.82,.92,beat));
+    float lean=way==0?OGE_NIL:way==3||way==5?-push:way==4||way==6?push:back0-push;
     float px=a.x+(10.+a.z*.5)*s;
     if(k==0){Quad q=box(-92,float2(a.x+a.y*s*.5,mid),float2(a.y*s,50.*s),0.,float4(1.,1.,1.,(.42+.46*thin)*fade));q.tag.z=-4.;return q;}
     if(k<4&&did){
@@ -803,7 +794,7 @@ Quad ogeCoachRow(int j){
         if(k!=1&&k<11)return off();
         if(k==1){
             bool tall=way==2||way>4;
-            Quad q=box(-92,float2(px+(tall||way==0?0.:lean*4.*s),mid+(tall?lean*5.*s:push*(way==0?1.5:0.)*s)),float2(46.,46.)*s*(way==0?1.-.13*push:1.),tall?0.:lean*.42,float4(1.,1.,1.,ink));q.tag.z=b.z;return q;
+            Quad q=box(-92,float2(px+(tall||way==0?OGE_NIL:lean*4.*s),mid+(tall?lean*5.*s:push*(way==0?1.5:OGE_NIL)*s)),float2(46.,46.)*s*(way==0?1.-.13*push:1.),tall?OGE_NIL:lean*.42,float4(1.,1.,1.,ink));q.tag.z=b.z;return q;
         }
     }
     float4 cap=OGE_K_COACH_CAP;
@@ -813,7 +804,7 @@ Quad ogeCoachRow(int j){
         if(did||k==3)return off();
         int at=int(cap.x+.5),i=k-4;bool two=cap.w>0.,second=k<4?k==2:i>=at;
         if(k==2&&!two)return off();
-        float down=two&&second?back0:push,gap=two?14.:0.,all=cap.z+gap+cap.w,x=px+((second?all*.5-cap.w*.5:cap.z*.5-all*.5))*cs,y=mid+4.*down*s;
+        float down=two&&second?back0:push,gap=two?14.:OGE_NIL,all=cap.z+gap+cap.w,x=px+((second?all*.5-cap.w*.5:cap.z*.5-all*.5))*cs,y=mid+4.*down*s;
         if(k<4){Quad q=box(-91,float2(x,y),float2(second?cap.w:cap.z,50.)*cs,0.,float4(1.,1.,1.,ink));q.tag.z=down;return q;}
         return ogeGuideChar(w,second?at:0,second?int(cap.y+.5):at,second?i-at:i,x,y-3.*s,2.*cs,rgba(OGE_C_fff8e1,ink));
     }
@@ -901,89 +892,83 @@ float4 ogeGuideShade(int piece,float2 uv,float4 tag,float2 size){
 #ifdef OGE_K_GPIC_tap
     if(ic<6.5){o=min(length(v)-7.2,abs(length(v)-15.9)-2.1);}else
 #endif
-#ifdef OGE_K_GPIC_tilt
-    if(ic<7.5){float2 q=float2(.95*u.x+.31*u.y,.95*u.y-.31*u.x),b=abs(q)-float2(16.,8.),w=abs(u),e=w-float2(24.7,15.2);
-        float body=length(max(b,float2(0.,0.)))+min(max(b.x,b.y),0.)-4.,face=max(abs(q.x)-14.5,abs(q.y)-8.5),t=dot(e,float2(-.523,.853)),n=abs(dot(e,float2(.853,.523)));
-        float arc=max(abs(length(w)-29.)-1.6,w.y-w.x*.613),head=max(-t,(n+t*.7-5.)*.82),k=1.-smoothstep(-.6,.6,min(body,min(arc,head)));
-        return float4(lerp(float3(1.,1.,1.),OGE_MAIN,1.-smoothstep(-.6,.6,face))*k,k);}else
-#endif
 #ifdef OGE_K_GPIC_A
-    if(ic<8.5){v=float2(abs(u.x),u.y);o=min(ogeGuideCap(v,float2(0.,-13.),float2(10.,13.),2.3),ogeGuideCap(v,float2(0.,5.),float2(6.,5.),2.));}else
+    if(ic<7.5){v=float2(abs(u.x),u.y);o=min(ogeGuideCap(v,float2(0.,-13.),float2(10.,13.),2.3),ogeGuideCap(v,float2(0.,5.),float2(6.,5.),2.));}else
 #endif
 #ifdef OGE_K_GPIC_B
-    if(ic<9.5){o=min(ogeGuideCap(v,float2(-7.,-12.),float2(-7.,12.),2.3),max(min(abs(ogeGuideCap(v,float2(-7.,-6.),float2(2.,-6.),6.))-2.2,abs(ogeGuideCap(v,float2(-7.,6.),float2(3.,6.),6.))-2.2),-7.-v.x));}else
+    if(ic<8.5){o=min(ogeGuideCap(v,float2(-7.,-12.),float2(-7.,12.),2.3),max(min(abs(ogeGuideCap(v,float2(-7.,-6.),float2(2.,-6.),6.))-2.2,abs(ogeGuideCap(v,float2(-7.,6.),float2(3.,6.),6.))-2.2),-7.-v.x));}else
 #endif
 #ifdef OGE_K_GPIC_menu
-    if(ic<10.5){o=max(abs(v.x)-12.,min(abs(v.y),abs(abs(v.y)-8.5))-2.2);}else
+    if(ic<9.5){o=max(abs(v.x)-12.,min(abs(v.y),abs(abs(v.y)-8.5))-2.2);}else
 #endif
 #ifdef OGE_K_GPIC_X
-    if(ic<11.5){o=min(ogeGuideCap(v,float2(-8.,-12.),float2(8.,12.),2.4),ogeGuideCap(v,float2(8.,-12.),float2(-8.,12.),2.4));}else
+    if(ic<10.5){o=min(ogeGuideCap(v,float2(-8.,-12.),float2(8.,12.),2.4),ogeGuideCap(v,float2(8.,-12.),float2(-8.,12.),2.4));}else
 #endif
 #ifdef OGE_K_GPIC_mouse
-    if(ic<12.5){float mb=length(float2(v.x,max(abs(v.y)-6.,0.)))-12.;o=min(abs(mb)-1.7,max(mb,min(abs(v.y+3.),max(abs(v.x),v.y+3.))-1.2));h=max(mb+3.2,max(v.x+2.2,v.y+6.2));}else
+    if(ic<11.5){float mb=length(float2(v.x,max(abs(v.y)-6.,0.)))-12.;o=min(abs(mb)-1.7,max(mb,min(abs(v.y+3.),max(abs(v.x),v.y+3.))-1.2));h=max(mb+3.2,max(v.x+2.2,v.y+6.2));}else
 #endif
 #ifdef OGE_K_GPIC_trigger
-    if(ic<13.5){o=min(ogeGuideCap(v,float2(-1.,0.),float2(6.,16.),5.),abs(length(v-float2(-3.,-9.))-8.)-2.2);h=ogeGuideCap(v,float2(-13.,-3.),float2(-11.,6.),3.2);}else
+    if(ic<12.5){o=min(ogeGuideCap(v,float2(-1.,0.),float2(6.,16.),5.),abs(length(v-float2(-3.,-9.))-8.)-2.2);h=ogeGuideCap(v,float2(-13.,-3.),float2(-11.,6.),3.2);}else
 #endif
 #ifdef OGE_K_GPIC_triggerR
-    if(ic<14.5){v=float2((abs(u.x)-12.)/.7,u.y/.7);o=min(ogeGuideCap(v,float2(-1.,0.),float2(6.,16.),5.),abs(length(v-float2(-3.,-9.))-8.)-2.2);h=ogeGuideCap(v,float2(-13.,-3.),float2(-11.,6.),3.2);o*=.7;if(u.x<0.){o=abs(o)-.7;h=9.;}h*=.7;}else
+    if(ic<13.5){v=float2((abs(u.x)-12.)/.7,u.y/.7);o=min(ogeGuideCap(v,float2(-1.,0.),float2(6.,16.),5.),abs(length(v-float2(-3.,-9.))-8.)-2.2);h=ogeGuideCap(v,float2(-13.,-3.),float2(-11.,6.),3.2);o*=.7;if(u.x<0.){o=abs(o)-.7;h=9.;}h*=.7;}else
 #endif
 #ifdef OGE_K_GPIC_triggerL
-    if(ic<15.5){v=float2((abs(u.x)-12.)/.7,u.y/.7);o=min(ogeGuideCap(v,float2(-1.,0.),float2(6.,16.),5.),abs(length(v-float2(-3.,-9.))-8.)-2.2);h=ogeGuideCap(v,float2(-13.,-3.),float2(-11.,6.),3.2);o*=.7;if(u.x>0.){o=abs(o)-.7;h=9.;}h*=.7;}else
+    if(ic<14.5){v=float2((abs(u.x)-12.)/.7,u.y/.7);o=min(ogeGuideCap(v,float2(-1.,0.),float2(6.,16.),5.),abs(length(v-float2(-3.,-9.))-8.)-2.2);h=ogeGuideCap(v,float2(-13.,-3.),float2(-11.,6.),3.2);o*=.7;if(u.x>0.){o=abs(o)-.7;h=9.;}h*=.7;}else
 #endif
 #ifdef OGE_K_GPIC_triggers
-    if(ic<16.5){v=float2((abs(u.x)-12.)/.7,u.y/.7);o=min(ogeGuideCap(v,float2(-1.,0.),float2(6.,16.),5.),abs(length(v-float2(-3.,-9.))-8.)-2.2);h=ogeGuideCap(v,float2(-13.,-3.),float2(-11.,6.),3.2);o*=.7;h*=.7;}else
+    if(ic<15.5){v=float2((abs(u.x)-12.)/.7,u.y/.7);o=min(ogeGuideCap(v,float2(-1.,0.),float2(6.,16.),5.),abs(length(v-float2(-3.,-9.))-8.)-2.2);h=ogeGuideCap(v,float2(-13.,-3.),float2(-11.,6.),3.2);o*=.7;h*=.7;}else
 #endif
 #ifdef OGE_K_GPIC_hand
-    if(ic<17.5){v=float2(.94*u.x+.34*u.y,.94*u.y-.34*u.x)/.8;o=min(ogeGuideCap(v,float2(-1.,0.),float2(6.,16.),5.),abs(length(v-float2(-3.,-9.))-8.)-2.2);h=ogeGuideCap(v,float2(-13.,-3.),float2(-11.,6.),3.2);h=9.;o*=.8;v=abs(u);h=max(abs(length(v)-23.)-1.6,v.y-v.x*.6);}else
+    if(ic<16.5){v=float2(.94*u.x+.34*u.y,.94*u.y-.34*u.x)/.8;o=min(ogeGuideCap(v,float2(-1.,0.),float2(6.,16.),5.),abs(length(v-float2(-3.,-9.))-8.)-2.2);h=ogeGuideCap(v,float2(-13.,-3.),float2(-11.,6.),3.2);h=9.;o*=.8;v=abs(u);h=max(abs(length(v)-23.)-1.6,v.y-v.x*.6);}else
 #endif
 #ifdef OGE_K_GPIC_joy0
-    if(ic<18.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));}else
+    if(ic<17.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));}else
 #endif
 #ifdef OGE_K_GPIC_pad0
-    if(ic<19.5){o=length(u)-9.7;}else
+    if(ic<18.5){o=length(u)-9.7;}else
 #endif
 #ifdef OGE_K_GPIC_joy1
-    if(ic<20.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(-u.x,abs(u.y));h=min(h,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));}else
+    if(ic<19.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(-u.x,abs(u.y));h=min(h,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));}else
 #endif
 #ifdef OGE_K_GPIC_pad1
-    if(ic<21.5){o=length(u)-9.7;v=float2(-u.x,abs(u.y));o=min(o,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));}else
+    if(ic<20.5){o=length(u)-9.7;v=float2(-u.x,abs(u.y));o=min(o,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));}else
 #endif
 #ifdef OGE_K_GPIC_joy2
-    if(ic<22.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(u.x,abs(u.y));h=min(h,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));}else
+    if(ic<21.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(u.x,abs(u.y));h=min(h,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));}else
 #endif
 #ifdef OGE_K_GPIC_pad2
-    if(ic<23.5){o=length(u)-9.7;v=float2(u.x,abs(u.y));o=min(o,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));}else
+    if(ic<22.5){o=length(u)-9.7;v=float2(u.x,abs(u.y));o=min(o,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));}else
 #endif
 #ifdef OGE_K_GPIC_joy3
-    if(ic<24.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(abs(u.x),abs(u.y));h=min(h,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));}else
+    if(ic<23.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(abs(u.x),abs(u.y));h=min(h,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));}else
 #endif
 #ifdef OGE_K_GPIC_pad3
-    if(ic<25.5){o=length(u)-9.7;v=float2(abs(u.x),abs(u.y));o=min(o,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));}else
+    if(ic<24.5){o=length(u)-9.7;v=float2(abs(u.x),abs(u.y));o=min(o,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));}else
 #endif
 #ifdef OGE_K_GPIC_joy4
-    if(ic<26.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(abs(u.x),-u.y);h=min(h,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
+    if(ic<25.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(abs(u.x),-u.y);h=min(h,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
 #endif
 #ifdef OGE_K_GPIC_pad4
-    if(ic<27.5){o=length(u)-9.7;v=float2(abs(u.x),-u.y);o=min(o,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
+    if(ic<26.5){o=length(u)-9.7;v=float2(abs(u.x),-u.y);o=min(o,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
 #endif
 #ifdef OGE_K_GPIC_joy8
-    if(ic<28.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(abs(u.x),u.y);h=min(h,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
+    if(ic<27.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(abs(u.x),u.y);h=min(h,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
 #endif
 #ifdef OGE_K_GPIC_pad8
-    if(ic<29.5){o=length(u)-9.7;v=float2(abs(u.x),u.y);o=min(o,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
+    if(ic<28.5){o=length(u)-9.7;v=float2(abs(u.x),u.y);o=min(o,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
 #endif
 #ifdef OGE_K_GPIC_joy12
-    if(ic<30.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(abs(u.x),abs(u.y));h=min(h,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
+    if(ic<29.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(abs(u.x),abs(u.y));h=min(h,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
 #endif
 #ifdef OGE_K_GPIC_pad12
-    if(ic<31.5){o=length(u)-9.7;v=float2(abs(u.x),abs(u.y));o=min(o,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
+    if(ic<30.5){o=length(u)-9.7;v=float2(abs(u.x),abs(u.y));o=min(o,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
 #endif
 #ifdef OGE_K_GPIC_joy15
-    if(ic<32.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(abs(u.x),abs(u.y));h=min(h,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));v=float2(abs(u.x),abs(u.y));h=min(h,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
+    if(ic<31.5){o=min(ogeGuideCap(v,float2(-8.,11.),float2(8.,11.),3.2),min(ogeGuideCap(v,float2(0.,9.),float2(0.,-1.),2.4),length(v-float2(0.,-6.))-6.5));v=float2(abs(u.x),abs(u.y));h=min(h,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));v=float2(abs(u.x),abs(u.y));h=min(h,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
 #endif
 #ifdef OGE_K_GPIC_pad15
-    if(ic<33.5){o=length(u)-9.7;v=float2(abs(u.x),abs(u.y));o=min(o,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));v=float2(abs(u.x),abs(u.y));o=min(o,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
+    if(ic<32.5){o=length(u)-9.7;v=float2(abs(u.x),abs(u.y));o=min(o,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));v=float2(abs(u.x),abs(u.y));o=min(o,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
 #endif
     {}
     float3 c=lerp(OGE_MAIN,float3(1.,1.,1.),max(1.-smoothstep(-.6,.6,o),smoothstep(27.5,28.5,d)));
@@ -1043,7 +1028,7 @@ float2 place(Quad q,float2 corner,int id,float4 geom){
 }
 float4 shade(float2 uv,float2 pos,float4 tag,float4 tint,float4 rect0,float2 size,float4 geom){
 #ifdef OGE_HERO
-    ogeAway=(int(state(ROW_OS_MENU).y+.5)&512)!=0?1.:0.;
+    ogeAway=(int(state(ROW_OS_MENU).y+.5)&512)!=0?1.:OGE_NIL;
 #endif
     int piece=int(floor(tag.x+.5));
 #if 1
@@ -1112,9 +1097,6 @@ float4 shade(float2 uv,float2 pos,float4 tag,float4 tint,float4 rect0,float2 siz
 #if defined(OGE_USE_KIT_TEXT)
     if(OGE_P_2003)return ogeTextShade(piece,uv,pos,tag,tint,size);
 #endif
-#if defined(OGE_USE_KIT_CARD)
-    if(OGE_P_2014)return cardShade(piece,uv,pos,tag,tint,size);
-#endif
 #if defined(OGE_USE_KIT_TILE)
     if(OGE_P_2031)return tileShade(piece,uv,pos,tag,tint,size);
 #endif
@@ -1139,9 +1121,6 @@ float4 shade(float2 uv,float2 pos,float4 tag,float4 tint,float4 rect0,float2 siz
 #if defined(OGE_USE_KIT_GLOW)
     if(OGE_P_2033)return glowShade(piece,uv,pos,tag,tint,size);
 #endif
-#if defined(OGE_USE_KIT_KEY)
-    if(OGE_P_2019)return ogeKeyPicShade(piece,uv,pos,tag,tint,size);
-#endif
 #if defined(OGE_USE_KIT_TRAIL)
     if(OGE_P_2006)return trailShade(piece,uv,pos,tag,tint,size);
 #endif
@@ -1150,9 +1129,6 @@ float4 shade(float2 uv,float2 pos,float4 tag,float4 tint,float4 rect0,float2 siz
 #endif
 #if defined(OGE_USE_KIT_NAMI)
     if(OGE_P_2043)return namiShade(piece,uv,pos,tag,tint,size);
-#endif
-#if defined(OGE_USE_DYE)
-    if(OGE_P_80)return ogeDyePaint(uv,tag,tint,size);
 #endif
 #if defined(OGE_USE_DANMAKU)
     if(OGE_P_70_79)return ogeDanmakuShade(piece,uv,tag,tint,size);
@@ -1201,9 +1177,6 @@ float4 shade(float2 uv,float2 pos,float4 tag,float4 tint,float4 rect0,float2 siz
 #if defined(OGE_OSKIT_TEXT) && !defined(OGE_USE_KIT_TEXT)
     if(OGE_P_2003)return ogeTextShade(piece,uv,pos,tag,tint,size);
 #endif
-#if defined(OGE_OSKIT_CARD) && !defined(OGE_USE_KIT_CARD)
-    if(OGE_P_2014)return cardShade(piece,uv,pos,tag,tint,size);
-#endif
 #if defined(OGE_OSKIT_TILE) && !defined(OGE_USE_KIT_TILE)
     if(OGE_P_2031)return tileShade(piece,uv,pos,tag,tint,size);
 #endif
@@ -1227,9 +1200,6 @@ float4 shade(float2 uv,float2 pos,float4 tag,float4 tint,float4 rect0,float2 siz
 #endif
 #if defined(OGE_OSKIT_GLOW) && !defined(OGE_USE_KIT_GLOW)
     if(OGE_P_2033)return glowShade(piece,uv,pos,tag,tint,size);
-#endif
-#if defined(OGE_OSKIT_KEY) && !defined(OGE_USE_KIT_KEY)
-    if(OGE_P_2019)return ogeKeyPicShade(piece,uv,pos,tag,tint,size);
 #endif
 #if defined(OGE_OSKIT_TRAIL) && !defined(OGE_USE_KIT_TRAIL)
     if(OGE_P_2006)return trailShade(piece,uv,pos,tag,tint,size);
@@ -1330,5 +1300,5 @@ float4 frag(Stage i):SV_Target {
     if(i.tag.x==-1.&&any(abs(i.pos-.5)>.5))return float4(0.,0.,0.,1.);
     clip(min(min(i.pos.x,i.pos.y),min(1.-i.pos.x,1.-i.pos.y)));
     float4 c=shade(i.uv,i.pos,i.tag,i.tint,i.rect0,i.size,i.geom);
-    return toFilm(c,i.tag,i.pos);
+    return OGE_STAYED(toFilm(c,i.tag,i.pos));
 }

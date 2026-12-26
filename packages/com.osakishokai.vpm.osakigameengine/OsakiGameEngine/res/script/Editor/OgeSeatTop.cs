@@ -51,6 +51,13 @@ namespace com.osakishokai.osakigameengine.editor
             edge=new Vector3(0f,yTop,zs.Where(p=>p.y>=yTop-.015f).Min(p=>p.z));
         }
 
+        // 腰の骨の行き先(初めに座る帯・台の座標)から、天板の縁へ戻す。RootT の逆。size は、その行き先を作った時の台の倍率
+        public static Vector3 EdgeOf(Vector3 spot,float yaw,float size)
+        {
+            float u=H[Mid]*High(size)/size;
+            return spot-Vector3.up*(OgeSeatTopPose.Lift*u)+Quaternion.Euler(0,yaw,0)*Vector3.forward*((OgeSeatTopPose.Knee-EdgeBack)*u);
+        }
+
         // 帯 h の席の RootT(単位)と、腰の骨の行き先。seat は座る点、eye はその時の目の高さ(m)
         public static Vector3 RootT(Vector3 edge,float yaw,Vector3 seat,float h,float eye,out Vector3 hips)
         {

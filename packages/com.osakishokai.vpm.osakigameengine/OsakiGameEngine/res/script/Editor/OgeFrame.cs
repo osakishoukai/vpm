@@ -130,7 +130,6 @@ namespace com.osakishokai.osakigameengine.editor
             if(HoldOf(game)&&PrefabUtility.GetOutermostPrefabInstanceRoot(HoldOf(game).gameObject))throw new Exception("ほかの prefab の中にある台は付け替えられません。台だけを場面に置いてください");
             if(PrefabUtility.GetNearestPrefabInstanceRoot(game.gameObject)!=game.gameObject)throw new Exception("prefab をほどいた台は付け替えられません。台を Project から置き直してください");
             if(!HoldOf(game)&&game.parent&&PrefabUtility.GetOutermostPrefabInstanceRoot(game.gameObject)!=game.gameObject)throw new Exception("ほかの prefab の中にある台は付け替えられません。台だけを場面に置いてください");
-            if(Deck(game).board)throw new Exception("手に持つ盤のある作品は、まだ枠を付け替えられません");
         }
         // 初めから枠が付いている台(入れ物ごと 1 つの prefab)を場面に置いた時。入れ物だけをほどく。中のゲームと枠は、それぞれの prefab のまま残る。
         // ほどかないと、中の枠を消す・替える事を Unity が断る

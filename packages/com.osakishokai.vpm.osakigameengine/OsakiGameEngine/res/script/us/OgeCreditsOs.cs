@@ -15,7 +15,7 @@ namespace com.osakishokai.osakigameengine.us
                 outRows[offset + 114 * 4 + 3] = 0.0f;
                 return;
             }
-            float scroll = ((float)(((float)(tickPlusOne - 1)) * 0.75f));
+            float scroll = ((float)(((float)(tickPlusOne - 1)) * 0.75d));
             int active = 0;
             int gOut = 0;
             for (int i = 0; i < lineCount; i++) {
@@ -29,9 +29,9 @@ namespace com.osakishokai.osakigameengine.us
                 int sy = ly;
                 if (i > 0) {
                     int halfH = sc < 0 ? -sc : sc * 16;
-                    float fy = ((float)(540.0f - scroll + ((float)(ly))));
-                    if (fy < -64.0f || fy > 604.0f) continue;
-                    sy = ((int)(fy + 1000.5f)) - 1000;
+                    float fy = ((float)(540.0d - scroll + ((float)(ly))));
+                    if (fy < -64.0d || fy > 604.0d) continue;
+                    sy = ((int)(fy + 1000.5d)) - 1000;
                     if (sy + halfH < 0 || sy - halfH > 540) continue;
                 }
                 if (len > 60) len = 60;
