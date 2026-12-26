@@ -1100,6 +1100,23 @@
           },
           "url": "https://github.com/osakishoukai/vpm/releases/download/porcelain-1.0.2/com.osakishokai.vpm.porcelain-1.0.2.zip",
           "zipSHA256": "7336589d38350d0b027b054c6a1621329eb183cbe45bc6875a537b444172d4b2"
+        },
+        "1.0.3": {
+          "name": "com.osakishokai.vpm.porcelain",
+          "displayName": "Osaki Porcelain",
+          "version": "1.0.3",
+          "unity": "2022.3",
+          "description": "陶器・磁器のシェーダー(見る向きに付く照り返し。焼いた光も受ける)",
+          "license": "MIT",
+          "author": {
+            "name": "Osaki Shoukai",
+            "url": "https://osakishoukai.github.io/"
+          },
+          "vpmDependencies": {
+            "com.vrchat.worlds": ">=3.10.6"
+          },
+          "url": "https://github.com/osakishoukai/vpm/releases/download/porcelain-1.0.3/com.osakishokai.vpm.porcelain-1.0.3.zip",
+          "zipSHA256": "8fd25d5e4d1df85305607dbd1d207c14138104d517cad42478b2dfe2eea089f0"
         }
       }
     },

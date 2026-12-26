@@ -45,6 +45,7 @@ Shader "Osaki/VPM/Porcelain"
                 float2 uv : TEXCOORD3;
                 float2 lm : TEXCOORD4;
                 UNITY_FOG_COORDS(2)
+                UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -52,6 +53,7 @@ Shader "Osaki/VPM/Porcelain"
             {
                 v2f o;
                 UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.wn = UnityObjectToWorldNormal(v.normal);
@@ -64,6 +66,8 @@ Shader "Osaki/VPM/Porcelain"
 
             fixed4 frag (v2f i) : SV_Target
             {
+                // まとめて描いた時も個体ごとの光プローブを使う(無いと全部が先頭の物の明るさになる)
+                UNITY_SETUP_INSTANCE_ID(i); UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float3 n = normalize(i.wn);
                 float3 vdir = normalize(_WorldSpaceCameraPos - i.wp);
                 float3 ld = normalize(_WorldSpaceLightPos0.xyz + float3(0, 1e-4, 0));
