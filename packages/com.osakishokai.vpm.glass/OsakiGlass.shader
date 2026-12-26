@@ -28,6 +28,9 @@ Shader "Osaki/VPM/Glass"
         Tags { "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
 
         CGINCLUDE
+        #ifndef LIGHTPROBE_SH
+            #define LIGHTPROBE_SH 1   // まとめて描いた時も個体ごとの光プローブを使う(無いと全部が先頭の物の明るさになる)
+        #endif
         #include "UnityCG.cginc"
         #include "Lighting.cginc"
 
@@ -111,6 +114,7 @@ Shader "Osaki/VPM/Glass"
                 float2 uv : TEXCOORD4;
                 float2 maskUV : TEXCOORD6;
                 UNITY_FOG_COORDS(5)
+                UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -118,6 +122,7 @@ Shader "Osaki/VPM/Glass"
                 v2f o;
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_INITIALIZE_OUTPUT(v2f, o);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
@@ -133,7 +138,7 @@ Shader "Osaki/VPM/Glass"
             }
 
             half4 frag(v2f i, fixed facing : VFACE) : SV_Target {
-                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                UNITY_SETUP_INSTANCE_ID(i); UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 GlassMaskClip(i.maskUV);
 
                 half3 nts = UnpackNormal(tex2D(_BumpMap, i.uv));
