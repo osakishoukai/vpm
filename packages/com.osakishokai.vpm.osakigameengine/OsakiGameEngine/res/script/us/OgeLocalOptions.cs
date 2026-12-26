@@ -9,15 +9,15 @@ namespace com.osakishokai.osakigameengine.us
     public abstract class OgeLocalOptions : UdonSharpBehaviour
     {
         [Header("音と演出（この台の初期値）")]
-        public bool muteMusic;
-        public bool muteEffect;
+        // 音の大きさは、この 2 本だけ。真ん中が標準、0 で無音(BGM が 0 の台は、ワールドの曲も消さない)。大きさの決まりは OgeLevel._Slide
+        [Range(0f,1f)] public float musicVolume=.5f;
+        [Range(0f,1f)] public float effectVolume=.5f;
         public bool allowCheer=true;
-        // ゲームの音(曲+効果音)全体の大きさ。どのゲームも、ここ 1 か所で決まる。既定は、自社の LightPlayer が既定の音量で流すワールドの BGM
-        // (耳の位置で約 -31 LUFS)より約 2 dB 小さい所
-        public const float Quiet=.16f;   // 卓(OgeBoard)も同じ値で鳴る
-        [Range(0f,1f)] public float gameLevel=Quiet;
-        [Range(0f,1f)] public float audienceLevel=.65f;
-        [Range(1f,30f)] public float audienceRange=6f;
+        // 前の版の設定。作者が変えた値を 2 本へ移す(OgeVolumeMove)時に読むだけ
+        [HideInInspector] public bool muteMusic,muteEffect;
+        [HideInInspector] public float gameLevel=.16f;
+        public const float Quiet=.20f;   // 卓(OgeBoard)の大きさ。スライドの真ん中と同じ
+        private const float Reach=6f;    // 音が 0 になる距離(m。画面の真ん中から)。台を縮めても縮めない。ほかの距離は、これからの割合(OgeHall)
         public AudioSource[] worldMusic=new AudioSource[0];
         [HideInInspector] public OgeWorldMute[] gates=new OgeWorldMute[0];
         [HideInInspector] public bool product;
@@ -30,7 +30,7 @@ namespace com.osakishokai.osakigameengine.us
         protected abstract void ShowGuide(bool headset);
         // 応援の札と知らせは OGE 標準。全ゲーム「応援する」/「応援済」、
         // 知らせは「<名前>さんから応援がとどいた!」。ゲームが言い方を替える口は持たない。
-        // 中断メニューの「設定」を開け閉めした時に、ゲームが札を並べ直す(画面の型は OGE 共通。.dev/docs/設計メモ.md「画面の型」)。
+        // 中断メニューの「設定」を開け閉めした時に、ゲームが札を並べ直す。
         protected abstract void Arrange();
         protected abstract int BestScore(bool alternate);
         protected abstract void ImportScores(int regular,int alternate);
@@ -81,8 +81,8 @@ namespace com.osakishokai.osakigameengine.us
         public void _Open()
         {
             ready=true;
-            Host().bus.bgm=!muteMusic;Host().bus.se=!muteEffect;
-            Host().music.mute=muteMusic;Host().voice.mute=muteEffect;
+            Host().bus.bgm=true;Host().bus.se=true;
+            Host().music.mute=false;Host().voice.mute=false;
             if(speaker!=null)speaker.SetActive(false);
             if(joinBtn!=null)joinBtn.SetActive(false);
             bar.SetActive(false);guide.SetActive(false);HideToast();
@@ -120,22 +120,33 @@ namespace com.osakishokai.osakigameengine.us
                 if(on)gates[i]._Take();else gates[i]._GiveBack();
             }
         }
+
+        private int hear;
+        public void _Hear(bool sounding,float distance)
+        {
+            if(hear==0&&!sounding)return;
+            int was=hear;
+            hear=OgeHall._Hear(sounding,distance,Host().music.maxDistance,hear);
+            if((was>0)!=(hear>0))World(OgePlay._WorldMute(Tune(),owner,visitor,halted,hear));
+        }
         protected void OnDisable(){World(false);}
         // 台の戻し(OgeDeck.GiveBack)から。ゲームが止まっていても、止めたワールドの BGM を返す。ゲームが動いていれば、次の _State で決め直す
-        public void _LetGo(){owner=false;visitor=false;peer=-1;stage=-1;World(false);}
+        public void _LetGo(){hear=0;owner=false;visitor=false;peer=-1;stage=-1;World(false);}
         protected void OnEnable(){if(ready)_Audio();}
+        // ゲームの曲が鳴る台か。0 にした台は、ワールドの曲を消さない
+        private bool Tune(){return Host().bus.bgm&&musicVolume>0f;}
         public void _Audio()
         {
             if(!ready)return;
             var d=Host();
             float blend=owner?0f:1f;
             d.voice.spatialBlend=blend;d.music.spatialBlend=blend;
-            OgeLevel._Set(d.loud,owner,OgeMenu._Music(stage,true,1f),d.bus.bgm,d.bus.se,gameLevel,audienceLevel);
+            OgeLevel._Set(d.loud,OgeMenu._Music(stage,true,1f),d.bus.bgm,d.bus.se,OgeLevel._Slide(musicVolume),OgeLevel._Slide(effectVolume));
             d.voice.mute=!OgeLevel._Se(d.loud);d.music.mute=!OgeLevel._Bgm(d.loud);
-            float reach=Mathf.Max(1f,audienceRange*transform.lossyScale.y);
-            d.voice.maxDistance=reach;d.music.maxDistance=reach;d._Levels();
-            // ワールドの BGM を止めるかは共通 TS(OgePlay._WorldMute)が決める。ここは AudioSource に当てるだけ。
-            World(OgePlay._WorldMute(d.bus.bgm,owner,visitor,halted));
+            float full=OgeHall._Full(Reach);
+            d.voice.minDistance=full;d.music.minDistance=full;d.voice.maxDistance=Reach;d.music.maxDistance=Reach;d._Levels();
+
+            World(OgePlay._WorldMute(Tune(),owner,visitor,halted,hear));
             if(bar.activeSelf)LayoutControls();
         }
         public void _State(int id,int run,int mode,bool paused)
@@ -273,7 +284,7 @@ namespace com.osakishokai.osakigameengine.us
             }
             game.SendCustomEvent("_RefreshUi");
         }
-        // 応援の知らせ。絵・動き・消えるまでの長さは画面の 1 枚絵(chrome.cjs の ogeCheerPart)が持つ。ここは名前と、出てからの秒を行 785〜790 へ書くだけ。
+        // 応援の知らせ。絵・動き・消えるまでの長さは画面の 1 枚絵が持つ。ここは名前と、出てからの秒を行 785〜790 へ書くだけ。
         // 名前は16字+省略、改行なし。
         public void _Notice(string who)
         {

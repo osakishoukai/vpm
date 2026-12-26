@@ -155,7 +155,7 @@ namespace com.osakishokai.osakigameengine.us
             shotPending = false;
             hitCoverageMat.SetFloatArray("_Slot", shotTo);
             hitCoverageMat.SetVector("_Grid", new Vector4(cols, rows, ShotSlots, 0f));
-            VRCGraphics.Blit(shotTex, atlas, hitCoverageMat, 3);
+            VRCGraphics.Blit(shotTex, atlas, hitCoverageMat, 2);
         }
 
         private void ReleaseShot()
@@ -230,7 +230,7 @@ namespace com.osakishokai.osakigameengine.us
                 if (q.plateMeter != null) plateMeter = q.plateMeter;
                 ApplyPlate(pid, plateSession, plateHit, plateHitCols, plateHitRows, plateHitCount, plateFoot0, plateFoot1);
                 q.platePid = 0; q.plateSession = 0; q.plateHit = null; q.plateMeter = null;
-                Log("CACHE hit pid=" + pid + " from slot=" + q.slot);
+                Log("CACHE hit " + Whose(pid) + " from slot=" + q.slot);
                 return true;
             }
             AvatarRecorder so = SpareOwner();
@@ -244,18 +244,18 @@ namespace com.osakishokai.osakigameengine.us
                 plateMeter = so.spareMeter;
                 ApplyPlate(pid, plateSession, plateHit, plateHitCols, plateHitRows, plateHitCount, plateFoot0, plateFoot1);
                 so.sparePid = 0; so.spareSession = 0; so.spareHit = null; so.spareMeter = null;
-                Log("CACHE hit pid=" + pid + " from spare");
+                Log("CACHE hit " + Whose(pid) + " from spare");
                 return true;
             }
             return false;
         }
 
         // 撮り始める前に、今の板の人を予備へ退避する(予備が古い人なら上書き=追い出し)。
-        private void EvacuatePlate()
+        private void EvacuatePlate(bool must)
         {
             if (platePid <= 0 || plateSession == 0) { platePid = 0; plateSession = 0; return; }
             AvatarRecorder so = SpareOwner();
-            if (so.sparePid == 0 || so.spareUse <= plateUse)
+            if (must || so.sparePid == 0 || so.spareUse <= plateUse)
             {
                 if (so.spareTex == null)
                 {
@@ -271,6 +271,15 @@ namespace com.osakishokai.osakigameengine.us
                 so.spareMeter = plateMeter;
             }
             platePid = 0; plateSession = 0; plateHit = null; plateMeter = null;
+        }
+
+        // 今の撮影が使えない。同じ人の前の写真が残っていれば戻す(回の番号が違うので、本人には撮れたと知らせない)
+        private bool Restore(int pid)
+        {
+            if (plateSession == session || plateSession == capSession) { platePid = 0; plateSession = 0; plateHit = null; plateMeter = null; }
+            if (!_TryCached(pid)) return false;
+            Log("RESTORE " + Whose(pid) + " session=" + capSession);
+            return true;
         }
 
         private void StorePlate()
@@ -295,7 +304,7 @@ namespace com.osakishokai.osakigameengine.us
         {
             if (!Utilities.IsValid(player)) return;
             _InvalidateCached(player.playerId);
-            if (blankPid == player.playerId) blankPid = -1;
+            if (blankPid == player.playerId) { blankPid = -1; blankTwice = false; }
         }
 
         private Vector3 FarPos()
@@ -434,7 +443,7 @@ namespace com.osakishokai.osakigameengine.us
                 || cols <= 0 || rows <= 0 || hitCoverage.width != cols * 64 || hitCoverage.height != rows * 64
                 || hitPacked.width != cols * 8 || hitPacked.height != rows * 65)
             {
-                hitError = 1; Trouble("当たり表の設定が合わない"); return;
+                hitError = 1; NoPhoto(capPid, "当たり表の設定が合わない"); return;
             }
             hitStart = Time.realtimeSinceStartup;
             hitStartFrame = Time.frameCount;
@@ -445,7 +454,7 @@ namespace com.osakishokai.osakigameengine.us
             hitPending = true;
             int size = hitPacked.width * hitPacked.height * 4;
             if (hitBits == null || hitBits.Length != size) hitBits = new byte[size];
-            // 1 点に当たる画素を全部見る(node とブラウザの ogeBodyHits と同じ数え方)
+            // 1 点に当たる画素を全部見る
             hitCoverageMat.SetVector("_StepUV", new Vector4(1f / atlas.width, 1f / atlas.height, atlas.width / (cols * 64), 0f));
             VRCGraphics.Blit(atlas, hitCoverage, hitCoverageMat, 0);
             VRCGraphics.Blit(hitCoverage, hitPacked, hitPackMat);
@@ -462,12 +471,7 @@ namespace com.osakishokai.osakigameengine.us
             hitFrames = Time.frameCount - hitStartFrame;
             if (request.hasError || request.width != cols * 8 || request.height != rows * 65 || !request.TryGetData(hitBits, 0))
             {
-                hitError = 2;
-                if (hitCoverage != null) { hitCoverage.Release(); hitCoverage = null; }
-                if (hitPacked != null) { hitPacked.Release(); hitPacked = null; }
-                if (++hitTries < 2) { hitQueued = true; return; }
-                Trouble("写真の読み戻しの失敗");
-                DropPlate();
+                HitFail();
                 return;
             }
             hitCols = cols;
@@ -508,10 +512,10 @@ namespace com.osakishokai.osakigameengine.us
             refilled = true;
             if (OgeBodyOs._Blank(mark, hitCount))
             {
-                Trouble("空の写真" + _Pace());
-                // 座り直せば撮り直すように、板を取っておかない。何度撮っても空になるアバターで毎回待たせないよう、人ごとに1回だけ。
-                if (blankPid != readPid) { blankPid = readPid; _InvalidateCached(readPid); }
-                StandIn();
+                // 座り直せば撮り直す。何度撮っても空になるアバターで毎回待たせないよう、人ごとに1回だけ。
+                NoPhoto(readPid, "空の写真" + _Pace());
+                AvatarRecorder so = SpareOwner();
+                if (capSession == 0) { so.blankTwice = so.blankPid == readPid; so.blankPid = readPid; }
                 return;
             }
             // 何も写っていないマスが一部だけなら、写っているマスで埋めて、表を作り直す
@@ -520,24 +524,31 @@ namespace com.osakishokai.osakigameengine.us
             ReadAgain();
         }
 
-        private int blankPid = -1;
+        // 読み戻しの失敗。1 度だけ読み直し、だめなら写真を使わない
+        private void HitFail()
+        {
+            hitError = 2;
+            if (hitCoverage != null) { hitCoverage.Release(); hitCoverage = null; }
+            if (hitPacked != null) { hitPacked.Release(); hitPacked = null; }
+            if (++hitTries < 2) { hitQueued = true; return; }
+            NoPhoto(readPid, "写真の読み戻しの失敗");
+        }
+
+        private int blankPid = -1; // 体が 1 つも写らなかった人(SpareOwner が全部の台の分を持つ)
+        private bool blankTwice;   // 撮り直しても写らなかった。姿を替えるまで、もう撮らない
 
         // 板の絵が替わった。明るさと印を読み直す
         private void ReadAgain() { hitTries = 0; hitSession = 0; photoQueued = true; hitQueued = true; }
 
-        // ---- 代役。撮れなかった・何も写っていない板を、代役の絵に差し替える ----
-        // 代役の事を知っているのはここだけ。この後は、本人の写真と同じ道(読み戻し → 印 → まとめる → 配る)を通る。
-        [System.NonSerialized] public Texture standIn; // ゲームの出口が入れる。大きさは問わない(横 8 マス)
-        private void StandIn()
+        // ---- 使える写真が無い(撮れない・読み戻せない・何も写っていない・途中で失敗)。前の写真も無ければ、「写真なし」にして終わる ----
+        // 代役の絵と当たりの形は、ゲームの出口が組み立ての時から持っている(雛形 port.cs.txt の StandPack)。撮影も読み戻しも通らない。
+        private void NoPhoto(int pid, string why)
         {
-            if (standIn != null && hitCoverageMat != null)
-            {
-                hitCoverageMat.SetVector("_Grid", new Vector4(cols, rows, (float)standIn.height * cols / standIn.width, atlas.width / cols));
-                VRCGraphics.Blit(standIn, atlas, hitCoverageMat, 2);
-            }
-            plateFoot0 = footU0 = .4f; plateFoot1 = footU1 = .6f;
-            ReadAgain();
+            Trouble(why);
+            if (!Restore(pid)) DropPlate(pid);
         }
+        // まだ撮影か読み戻しの途中か
+        public bool _Working() { return rPhase != 0 || hitQueued || hitPending; }
 
         // ---- 撮れなかったマスを、同じ本人の撮れたマスで埋める ----
         // 1か所の撮り損ねで全体を代役にしない。全体が代役になるのは1枚も撮れていない時だけ。
@@ -659,15 +670,14 @@ namespace com.osakishokai.osakigameengine.us
             return " 基準="+(calibrated?"あり":"なし")+" 周="+(lap+1)+" 最長コマ="+Mathf.RoundToInt(longest*1000f)+"ms 合図="+cueAngle.ToString("F0")+"度/"+cueAt.ToString("F2")+"秒 遅れ="+delayMs+"ms ずれ直し="+readings+"回/最大"+Mathf.RoundToInt(shifted*1000f)+"ms"+missWhy;
         }
 
-        private void DropPlate()
+        private void DropPlate(int pid)
         {
-            int pid = capPid;
             capSession = 0; capPid = -1;
             InvalidateHits();
             _InvalidateCached(pid);
         }
 
-        // 代役になる(なりうる)理由。1回の撮影で最初の1つだけを listener に知らせる(ログを出すのは listener)。
+        // 写真が無い(代役になりうる)理由。1回の撮影で最初の1つだけを listener に知らせる(ログを出すのは listener)。
         [System.NonSerialized] public string trouble = "";
         private void Trouble(string why)
         {
@@ -688,7 +698,7 @@ namespace com.osakishokai.osakigameengine.us
         public bool[] orbit = { false, false, false, false, true, false, false };
         [Tooltip("空中の動き(足元が浮く動き。立ちの腰〜足元基準を使って見切れを防ぐ)")]
         public bool[] airborne = { false, false, false, true, true, false, false };
-        // ゲームの宣言(game/<名前>.json の poses)から OgeBuilder が入れる。空なら dirYaw と pitchDeg で全部の動きを撮る(今までの 64 コマ)。
+
         // 根幹(録画)に足した理由: 向き・見下ろす角度・傾きが動きごとに違うゲームは、撮るカメラの置き方でしか出せない。
         [HideInInspector] public int[] viewFirst;
         [HideInInspector] public int[] viewCount;
@@ -772,7 +782,7 @@ namespace com.osakishokai.osakigameengine.us
         [HideInInspector] public int rPhase;
         private int seatSv, pose, stepInPose, number, still, holds, tuckCount;
         // 時計は Time.time から作り、手首の番号が読めるたびに体のアニメへ合わせ直す。
-        // 引っかかりの間に体のアニメが止まるか進むかは端末で違う(Pico で1段先へ進み、残りが全部外れた #85)ので、時刻だけでは決めない。
+        // 引っかかりの間に体のアニメが止まるか進むかは端末で違うので、時刻だけでは決めない。
         private float rBegin, clock, length, zero, firstZero, codeAge, codeDt, shifted;
         private int readings, seatNumber;
         // 実機4体の手首最大誤差0.60°、マス間11.2°。四肢は実機最大12.71°、茜16.32°。
@@ -795,7 +805,8 @@ namespace com.osakishokai.osakigameengine.us
         private int lowStill;
         private float cueAngle, cueAt;
         private Camera[] copies;
-        public int _LoadingPose() { return lap > 0 ? frames.Length - 1 : pose; }
+        // 自分を撮っている間だけ。始まる前と終わった後の pose は、前の撮影やほかの人の物
+        public int _LoadingPose() { return (phase != 1 && phase != 2) || recPid != Networking.LocalPlayer.playerId ? 0 : lap > 0 ? frames.Length - 1 : pose; }
         private Vector3 trackForward;
         private float[] travelBefore;
         private float[] travelSpeed;
@@ -895,7 +906,7 @@ namespace com.osakishokai.osakigameengine.us
         public int CellOf(int k, int d, int j)
         {
             if (cellOf == null || cellOf.Length != frames.Length) BuildCells();
-            if (IsFace(k)) return viewCell[viewFirst[k]] + (j & 3) * 2 + (j >> 2) * 2 * cols; // poses.cjs の faces と同じ
+            if (IsFace(k)) return viewCell[viewFirst[k]] + (j & 3) * 2 + (j >> 2) * 2 * cols;
             if (HasViews()) return viewCell[viewFirst[k] + d] + j / viewEvery[viewFirst[k] + d];
             if (orbit[k]) d = 0;
             return cellOf[k] + d * frames[k] + j;
@@ -911,6 +922,8 @@ namespace com.osakishokai.osakigameengine.us
             if (c > cols * rows) Log("WARN cells=" + c + " > " + (cols * rows));
         }
 
+        // ログに人の番号は書かない
+        private string Whose(int pid) { VRCPlayerApi me = Networking.LocalPlayer; return Utilities.IsValid(me) && me.playerId == pid ? "自分" : "人"; }
         private void Log(string s) { if (logger != null) logger.Log(s); }
 
         private static int ServerMs() { return Networking.GetServerTimeInMilliseconds(); }
@@ -920,7 +933,7 @@ namespace com.osakishokai.osakigameengine.us
             if (!Utilities.IsValid(player) || !player.isLocal) return;
             seatSv = ServerMs();
             seated = true;
-            if (recordOnSit) Record();
+            if (recordOnSit) Record(true);
         }
 
         public override void OnStationExited(VRCPlayerApi player)
@@ -938,7 +951,7 @@ namespace com.osakishokai.osakigameengine.us
             if (rPhase != 0) { Log("ABORT exited"); FinishRec(false); }
         }
 
-        public void Record()
+        public void Record(bool keep)
         {
             VRCPlayerApi me = Networking.LocalPlayer;
             if (!Utilities.IsValid(me) || !seated || rPhase != 0) return;
@@ -946,7 +959,9 @@ namespace com.osakishokai.osakigameengine.us
             rPhase = 1;
             lastOk = false;
             // 本人の写真が残っていれば撮らない。見る側の写真も捨てさせないよう、送る前に決める。
-            if (_TryCached(me.playerId)) { Log("CACHE skip rec="+me.playerId); FinishRec(true); return; }
+            if (keep && _TryCached(me.playerId)) { Log("CACHE skip"); FinishRec(true); return; }
+            AvatarRecorder so = SpareOwner();
+            if (so.blankTwice && so.blankPid == me.playerId) { DropPlate(me.playerId); FinishRec(false); return; } // 撮っても写らない姿。待たせずに代役で始める
             if (slot <= 0) { NoTake("撮影場所が無い"); return; }
             SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetBegin), Random.Range(1, 1 << 30), seatSv);
         }
@@ -955,11 +970,11 @@ namespace com.osakishokai.osakigameengine.us
         private void NoTake(string why)
         {
             ReleaseShot();
-            trouble = ""; Trouble(why);
-            session = capSession = Random.Range(1, 1 << 30); recPid = capPid = Networking.LocalPlayer.playerId;
-            platePid = 0; plateSession = 0;
+            trouble = "";
+            session = Random.Range(1, 1 << 30); recPid = Networking.LocalPlayer.playerId;
             zero = Time.time; lap = 0; endAt = 0f; refilled = false; phase = 4;
-            StandIn();
+            capSession = 0;
+            NoPhoto(recPid, why);
         }
 
         private float MinFootY(VRCPlayerApi p, float fallbackY)
@@ -985,9 +1000,10 @@ namespace com.osakishokai.osakigameengine.us
             if (!Utilities.IsValid(c) || slot<=0 || lag < -250 || lag > 9000 ||
                 (phase!=0 && (session==s || (phase!=4 && recPid!=c.playerId)))) return;
             ReleaseShot();
-            // 本人が撮り直す時は回の番号が変わる。見る側が前の写真を使うと番号が合わず代役になる。
-            _InvalidateCached(c.playerId);
-            EvacuatePlate();
+            // 同じ人の撮り直しなら、前の写真を予備へ取っておく(撮り損ねたら Restore で戻す)。ほかの所に残る古い写真は使わせない。
+            bool again = platePid == c.playerId && plateSession != 0;
+            if (!again) _InvalidateCached(c.playerId);
+            EvacuatePlate(again);
             session=s; recPid=c.playerId;
             zero=firstZero=Time.time-lag*.001f;
             if(rPhase==0) rBegin=zero;
@@ -1011,12 +1027,20 @@ namespace com.osakishokai.osakigameengine.us
             // 板とカメラは撮り始める前に作る。最初の1枚の途中で作ると、その引っかかりで次の停止点を逃す。
             ShotTex();
             MakeCopies();
-            Log("FOLLOW begin rec="+recPid+" session="+s+" lag="+lag);
+            Log("FOLLOW begin "+Whose(recPid)+" session="+s+" lag="+lag);
         }
 
         public void _Abort()
         {
             if (rPhase!=0) FinishRec(false);
+        }
+
+        // 上限を過ぎても終わらない(読み戻しの返事が来ない等)。撮影をやめ、前の写真か代役で始められるようにする
+        public void _GiveUp()
+        {
+            _Abort();
+            hitPending=false; capSession=session;
+            NoPhoto(Networking.LocalPlayer.playerId,"撮影が終わらない"+_Pace());
         }
 
         public void _Respawn()
@@ -1112,7 +1136,7 @@ namespace com.osakishokai.osakigameengine.us
         private void CamsOff()
         {
             if (photoLight != null && photoLight.enabled) photoLight.enabled = false;
-            if (copies != null) for (int i=0;i<copies.Length;i++) copies[i].enabled=false;
+            if (copies != null) for (int i=0;i<copies.Length;i++) if (copies[i] != null) copies[i].enabled=false; // 片付けの時は、写しのカメラが先に消えている事が在る
             if (cams == null) return;
             for (int i = 0; i < cams.Length; i++) if (cams[i] != null && cams[i].enabled) cams[i].enabled = false;
         }
@@ -1273,17 +1297,17 @@ namespace com.osakishokai.osakigameengine.us
                 StorePlate();
                 ReadAgain();
             }
-            else { TellMiss(); StandIn(); }
+            else NoPhoto(recPid,Missed());
             Log("FOLLOW end session="+session+" shot="+shotCells+" tuck="+tuckCount+" miss="+lateCells+" wait="+holds+" lag="+delayMs+" lap="+lap+" longest="+longest.ToString("F3"));
         }
 
-        private void TellMiss()
+        private string Missed()
         {
             string list="";
             int n=0;
             for(int k=0;k<frames.Length;k++) for(int j=0;j<_Stops(k);j++,n++)
                 if(!done[n] && !IsTuck(k)) list+=" "+n;
-            Trouble("撮り損ね "+lateCells+"か所(番号"+list+")"+_Pace());
+            return "撮り損ね "+lateCells+"か所(番号"+list+")"+_Pace();
         }
 
         public override void PostLateUpdate()

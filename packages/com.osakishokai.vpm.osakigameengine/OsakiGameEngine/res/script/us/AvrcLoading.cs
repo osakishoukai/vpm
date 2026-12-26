@@ -10,7 +10,7 @@ namespace com.osakishokai.osakigameengine.us
     {
         public Renderer cover;
         public Camera panelCamera;
-        public Renderer face; // ゲームの画面の写し。ロードの絵もその中にある(chrome.cjs の ogeLoadingPart)。ここは目の前いっぱいに見せるだけ
+        public Renderer face; // ゲームの画面の写し。ロードの絵もその中にある。ここは目の前いっぱいに見せるだけ
         [Tooltip("入る前と戻った後だけ。撮影中は完全に不透明")]
         public float fadeTime = 0.16f;
 
@@ -40,6 +40,9 @@ namespace com.osakishokai.osakigameengine.us
         }
 
         public void _Close() { showing = false; }
+
+        // 全部かぶったか。体を運ぶのは、この後
+        public bool _Full() { return showing && alpha >= 1f; }
 
         // リスポーンの時の即時の消し(フェードを待たず、覆いを必ず外す)。
         public void _Reset()

@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UdonSharpEditor;
+using VRC.SDK3.Video.Components;
+using VRC.SDK3.Video.Components.AVPro;
 using com.osakishokai.osakigameengine.us;
 
 namespace com.osakishokai.osakigameengine.editor
@@ -14,8 +17,8 @@ namespace com.osakishokai.osakigameengine.editor
     [CustomEditor(typeof(OgeLocalOptions),true)]
     public class OgeOptionsInspector : Editor
     {
-        static readonly string[] labels={"ゲームのBGMを初めから消す","効果音を初めから消す","応援を受ける","ゲームの音量","観戦の音量","聞こえる範囲（m）"};
-        static readonly string[] keys={"muteMusic","muteEffect","allowCheer","gameLevel","audienceLevel","audienceRange"};
+        static readonly string[] labels={"BGMの音量","効果音の音量","応援を受ける"};
+        static readonly string[] keys={"musicVolume","effectVolume","allowCheer"};
         public override void OnInspectorGUI()
         {
             if(UdonSharpGUI.DrawDefaultUdonSharpBehaviourHeader(target))return;
@@ -23,8 +26,9 @@ namespace com.osakishokai.osakigameengine.editor
             serializedObject.Update();
             for(int i=0;i<keys.Length;i++)EditorGUILayout.PropertyField(serializedObject.FindProperty(keys[i]),new GUIContent(labels[i]));
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("遊んでいる人だけ、ワールドの曲を消す",EditorStyles.boldLabel);
-            EditorGUILayout.HelpBox("ゲームの曲が入の間だけ。ワールド側の音量・再生・同期は変えません。複数の台は同じ音源の消音係を共有します。",MessageType.Info);
+            EditorGUILayout.LabelField("遊ぶ人と、すぐ前で見ている人だけ、ワールドの曲を消す",EditorStyles.boldLabel);
+            // 数字の前後は、折り返さない空白(\u00a0)。普通の空白だと、そこで行が切れる
+            EditorGUILayout.HelpBox("見る人は、画面から\u00a03m\u00a0より近いと消え、4.2m\u00a0離れると戻ります。\nBGM\u00a0を\u00a00\u00a0にすると、ワールドの曲は消しません。",MessageType.Info);
             bool scene=!EditorApplication.isPlaying&&!EditorUtility.IsPersistent(panel)&&panel.gameObject.scene.IsValid()&&PrefabStageUtility.GetPrefabStage(panel.gameObject)==null;
             using(new EditorGUI.DisabledScope(!scene)){
                 bool scan=GUILayout.Button("ワールドの曲と動画プレイヤーを探して追加");
@@ -35,35 +39,43 @@ namespace com.osakishokai.osakigameengine.editor
             }
             if(!scene)EditorGUILayout.LabelField("シーンに置いた台で音源を登録できます。");
         }
-        static string Player(string name)
+        const float Song=30f; // 曲と見なす長さ(秒)
+        // VRChat の動画の部品が、音の出口に使っているか。動画の音は中身が空で、長さや名前では分からない。
+        // 製品の名前は見ないので、知らないプレイヤーでも拾える。同じプレイヤーのボタンの音は、つながっていないので入らない
+        static HashSet<AudioSource> VideoOutputs(GameObject[] roots)
         {
-            string n=name.ToLowerInvariant();
-            if(n.Contains("iwasync"))return "iwaSync";
-            if(n.Contains("yamaplayer")||n.Contains("yamastream")||n.Contains("yama-stream"))return "YamaPlayer";
-            if(n.Contains("vizvid")||n.Contains("vvmw"))return "VizVid";
-            if(n.Contains("lightplayer"))return "LightPlayer";
-            return "";
-        }
-        public static string Classify(AudioSource s)
-        {
-            if(!s||s.GetComponentInParent<OgeLocalOptions>(true))return "";
-            for(Transform t=s.transform;t;t=t.parent){
-                if(t.Find("Station")&&t.Find("PlaySeat"))return "";
-                string tag=Player(t.name);
-                if(tag!="")return tag;
-                foreach(var component in t.GetComponents<MonoBehaviour>())if(component){
-                    tag=Player(component.GetType().FullName);
-                    if(tag!="")return tag;
+            var found=new HashSet<AudioSource>();
+            foreach(var root in roots){
+                foreach(var speaker in root.GetComponentsInChildren<VRCAVProVideoSpeaker>(true))found.UnionWith(speaker.GetComponents<AudioSource>());
+                foreach(var player in root.GetComponentsInChildren<VRCUnityVideoPlayer>(true)){
+                    var list=new SerializedObject(player).FindProperty("targetAudioSources");
+                    for(int i=0;list!=null&&i<list.arraySize;i++)if(list.GetArrayElementAtIndex(i).objectReferenceValue is AudioSource s)found.Add(s);
                 }
+                // iwaSync3 は、自分のビルドの時に出口をつなぐ。置いただけの間は、iwaSync3 のスピーカーの部品が持つ音を出口と見る(型は名前で引く)
+                foreach(var part in root.GetComponentsInChildren<MonoBehaviour>(true))
+                    if(part&&part.GetType().FullName=="HoshinoLabs.IwaSync3.Speaker")found.UnionWith(part.GetComponentsInChildren<AudioSource>(true).Where(x=>!x.clip));
             }
-            string n=(s.name+" "+(s.clip?s.clip.name:"")).ToLowerInvariant();
-            if(n.Contains("効果音")||n.Contains("環境音")||n.Contains("ambience")||n.Contains("sfx"))return "";
-            return s.loop||n.Contains("bgm")||n.Contains("music")||n.Contains("音楽")||n.Contains("楽曲")?"曲":"";
+            return found;
+        }
+        // 中身の在る音は、ループで、長くて、名前か置き場所で曲と分かる物だけ。迷う物は入れない(作者が一覧へ手で足す)
+        static bool IsSong(AudioSource s)
+        {
+            if(!s.clip||!s.loop||s.clip.length<Song)return false;
+            string n=(s.name+" "+(s.transform.parent?s.transform.parent.name:"")+" "+s.clip.name+" "+Path.GetFileName(Path.GetDirectoryName(AssetDatabase.GetAssetPath(s.clip))??"")).ToLowerInvariant();
+            if(n.Contains("効果音")||n.Contains("環境音")||n.Contains("ambience")||n.Contains("ambient")||n.Contains("sfx"))return false;
+            return n.Contains("bgm")||n.Contains("music")||n.Contains("音楽")||n.Contains("楽曲");
+        }
+        // OGE の台の音(別の版の台も)は、相手にしない
+        static bool OfDeck(AudioSource s)
+        {
+            if(s.GetComponentInParent<OgeLocalOptions>(true))return true;
+            for(Transform t=s.transform;t;t=t.parent)if(t.Find("Station")&&t.Find("PlaySeat"))return true;
+            return false;
         }
 
         // LightPlayer の SpeakerAvproMono は、LightPlayer のビルド処理(OsakiLightPlayerBuildProcessor)が
         // ビルドの時にだけ足すため、エディタの探索には無い。探す前に同じ処理を呼んで足しておく(冪等・LightPlayer は触らない)。
-        // 型は名前で引く(OGE は LightPlayer のパッケージに依存しない。Player() と同じ作り)。
+        // 型は名前で引く(OGE は LightPlayer のパッケージに依存しない)。
         static void PatchLightPlayers(GameObject root)
         {
             MethodInfo patch=null;
@@ -78,19 +90,10 @@ namespace com.osakishokai.osakigameengine.editor
             }
         }
 
-        static IEnumerable<AudioSource> Scan(GameObject root)
+        public static IEnumerable<AudioSource> Scan(GameObject[] roots)
         {
-            foreach(var s in root.GetComponentsInChildren<AudioSource>(true))if(Classify(s)!="")yield return s;
-            foreach(var u in root.GetComponentsInChildren<MonoBehaviour>(true)){
-                if(!u||Player(u.GetType().FullName)=="")continue;
-                var obj=new SerializedObject(u);var prop=obj.GetIterator();
-                bool descend=true;
-                while(prop.Next(descend)){
-                    descend=prop.propertyType==SerializedPropertyType.Generic&&prop.depth<12;
-                    if(prop.propertyType==SerializedPropertyType.ObjectReference&&prop.objectReferenceValue is AudioSource s&&
-                       s.gameObject.scene==root.scene&&!s.GetComponentInParent<OgeLocalOptions>(true))yield return s;
-                }
-            }
+            var video=VideoOutputs(roots);
+            return roots.SelectMany(r=>r.GetComponentsInChildren<AudioSource>(true)).Where(s=>!OfDeck(s)&&(video.Contains(s)||IsSong(s)));
         }
         public static void Wire(OgeLocalOptions panel,bool scan)
         {
@@ -100,7 +103,7 @@ namespace com.osakishokai.osakigameengine.editor
             Undo.RecordObject(panel,"OGE の消音一覧");
             if(scan)foreach(var r in roots)PatchLightPlayers(r);
             var list=(panel.worldMusic??Array.Empty<AudioSource>()).Where(s=>s&&s.gameObject.scene==scene);
-            if(scan)list=list.Concat(roots.SelectMany(Scan));
+            if(scan)list=list.Concat(Scan(roots));
             var targets=list.Where(s=>!s.transform.IsChildOf(panel.transform)).Distinct().ToArray();
             var known=roots.SelectMany(g=>g.GetComponentsInChildren<OgeWorldMute>(true)).Where(x=>x.speaker).ToList();
             var links=new List<OgeWorldMute>();
@@ -125,6 +128,38 @@ namespace com.osakishokai.osakigameengine.editor
                 EditorUtility.SetDirty(item);
             }
             EditorSceneManager.MarkSceneDirty(scene);
+        }
+    }
+    // 前の版の「初めから消す」「ゲームの音量」を変えてある台は、その値を 2 本のスライドへ移す。場面を開いた時・上げる前に、1 台につき 1 回
+    static class OgeVolumeMove
+    {
+        const float Was=.16f; // 前の版の標準
+        [InitializeOnLoadMethod] static void Start(){EditorApplication.delayCall+=()=>All();EditorSceneManager.sceneOpened+=(s,m)=>All();EditorApplication.hierarchyChanged+=()=>All();}
+        internal static int All()
+        {
+            if(EditorApplication.isPlayingOrWillChangePlaymode||BuildPipeline.isBuildingPlayer)return 0;
+            int n=0;
+            foreach(var o in UnityEngine.Object.FindObjectsByType<OgeLocalOptions>(FindObjectsInactive.Include,FindObjectsSortMode.None))if(Move(o))n++;
+            return n;
+        }
+        internal static bool Move(OgeLocalOptions o)
+        {
+            if(!o.muteMusic&&!o.muteEffect&&Mathf.Abs(o.gameLevel-Was)<1e-4f)return false;
+            float at=Mathf.Clamp01(.5f*o.gameLevel/Was);
+            o.musicVolume=o.muteMusic?0f:at;o.effectVolume=o.muteEffect?0f:at;
+            o.muteMusic=o.muteEffect=false;o.gameLevel=Was;
+            UdonSharpEditorUtility.CopyProxyToUdon(o);
+            foreach(var item in new UnityEngine.Object[]{o,UdonSharpEditorUtility.GetBackingUdonBehaviour(o)}){
+                if(PrefabUtility.IsPartOfPrefabInstance(item))PrefabUtility.RecordPrefabInstancePropertyModifications(item);
+                EditorUtility.SetDirty(item);
+            }
+            EditorSceneManager.MarkSceneDirty(o.gameObject.scene);
+            return true;
+        }
+        sealed class Gate:VRC.SDKBase.Editor.BuildPipeline.IVRCSDKBuildRequestedCallback
+        {
+            public int callbackOrder=>-191;
+            public bool OnBuildRequested(VRC.SDKBase.Editor.BuildPipeline.VRCSDKRequestedBuildType type){if(All()>0)EditorSceneManager.SaveOpenScenes();return true;}
         }
     }
 }

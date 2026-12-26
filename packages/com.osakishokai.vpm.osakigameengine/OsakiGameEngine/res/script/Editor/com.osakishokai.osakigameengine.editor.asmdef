@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "com.osakishokai.osakigameengine.us",
+        "com.osakishokai.ogetablet.us",
         "UdonSharp.Runtime",
         "UdonSharp.Editor",
         "VRC.Udon",

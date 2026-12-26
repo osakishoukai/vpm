@@ -2,7 +2,7 @@ using UdonSharp;
 
 namespace com.osakishokai.osakigameengine.us
 {
-    // 盤型のゲームの口。中身は game/<ゲーム>.ts から board_build.cjs が書く(手で継がない)。
+
     // 出口(OgeBoard)はここだけを呼び、規則・配り・動きの中身を知らない。
     public abstract class OgeBoardGame : UdonSharpBehaviour
     {
@@ -29,7 +29,7 @@ namespace com.osakishokai.osakigameengine.us
         public abstract void _BoardMend(int seed);
         // 押した物(駒の番号・札の key)を、判定役へ送る手の番号に直す。端末の中だけの切り替え(「リーチ」の後に牌を選ぶ、「戻る」など)なら、並べ直して -1 を返す
         public virtual int _BoardPress(int key){return key;}
-        // 同時の問い(鳴き・ロンなど、番が 1 人でない所)。使うゲームだけが ts に書く。desk.ts の _Quiz… と組む
+
         public virtual bool _BoardAsking(){return false;}
         // 席 seat ができる事を何コマかに分けて調べる(重い判定)。済んだら true。問いの _BoardMight・_BoardAnswer は済んでから呼ぶ。
         // 自分の席の分は、番の間も問いの間も毎コマ呼び、待った後に済んだら 1 度並べ直す(押せる札が出る)
@@ -44,10 +44,10 @@ namespace com.osakishokai.osakigameengine.us
         public virtual int _BoardTurnTime(){return 0;}
         // 今の手番になった時の音。席*1000+効果音の番号(席 8 = 真ん中)、-1 なら卓の既定の音。写し(_BoardSave)に入れておくと全員の卓で鳴る
         public virtual int _BoardCue(){return -1;}
-        public virtual int[] _BoardCues(){return new int[0];}   // 使う効果音の番号(json の board.cues から board_build が書く)
-        public virtual float _SoundLevel(int id){return 1f;}   // 音ごとの大きさ(json の sounds.levels から board_build が書く)
+        public virtual int[] _BoardCues(){return new int[0];}   // 使う効果音の番号
+        public virtual float _SoundLevel(int id){return 1f;}   // 音ごとの大きさ
         public virtual string _TraceName(){return "";}   // 回の記録の頭(作品・版。board_build が書く)
-        // 部品(shelf/board.ts)
+        // 部品
         public abstract bool _TagAge();
         public abstract int _Pick(double ox,double oy,double oz,double dx,double dy,double dz,double pad);
         public abstract int _Near(double x,double y,double z,double reach);

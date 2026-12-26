@@ -24,7 +24,7 @@ namespace com.osakishokai.osakigameengine.us
         protected Vector2 FingerAt(){return finger==null?new Vector2(-1f,-1f):new Vector2(finger.value,(fingerHigh*6+fingerLow+.5f)/36f);}
         public void _PointOn(){
             if(!PhoneGame()||!PointBoard())return;
-            if(finger!=null){_PointCancel();return;} // 2 本目の指は取り消し
+            _PointCancel(); // 前の指が残っていたら、離した知らせが来なかった物として取り消し、この指を新しい押しにする(2 本目の指と見分ける口は無い。時計では切らない: つまんだまま考える)
             var plate=(touchSurface!=null?touchSurface:transform.parent.Find("PhonePad")).Find("Point");
             if(plate==null)return;
             finger=plate.Find("Row"+(fingerHigh*6+fingerLow)).GetComponent<UnityEngine.UI.Slider>();
@@ -45,6 +45,7 @@ namespace com.osakishokai.osakigameengine.us
         public void _PointHigh5(){fingerHigh=5;}
         public void _PointLow5(){fingerLow=5;}
         protected bool padHeld;
+        protected bool Fingers(){return band!=null;} // 指の台を引いている
         private float phoneLast=-1f;
         private UnityEngine.UI.Slider band;
         private RectTransform origin,knob,pull;
@@ -311,6 +312,7 @@ namespace com.osakishokai.osakigameengine.us
             return new Vector2((k&2)!=0?1f:(k&1)!=0?-1f:0f,(k&4)!=0?1f:(k&8)!=0?-1f:0f);
         }
 
+        // 全画面の板を✕で閉じた事は、VRChat が知らせない。動かす場面だけ、5 秒(押したままは 10 秒)入力が無ければ閉じたと見て中断にする。指して選ぶ場面は、触らずに考えるのがふつうなので見ない
         protected void BoardWatch(bool playing,bool signal){
             if(!playing){phoneLast=-1f;return;}
             if(phoneLast<0f||signal)phoneLast=Time.unscaledTime;

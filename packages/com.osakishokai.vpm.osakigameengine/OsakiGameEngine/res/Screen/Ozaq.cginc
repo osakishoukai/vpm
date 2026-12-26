@@ -1,4 +1,10 @@
 #define OGE_BRAND 1
+float ogeEdge(float x){return clamp(x+.5,0.,1.);}
+float ogeEdgeAt(float d,float wide,float soft){
+    wide=max(wide,.000001);
+    if(soft<=wide)return ogeEdge(-d/wide);
+    float t=clamp(.5-d/max(2.*soft,.000001),0.,1.);return t*t*(3.-2.*t);
+}
 // Vector edges from ozaq.svg in SVG units. The opening of O is 36 units below its centre.
 float brandBox(float2 p,float x0,float y0,float x1,float y1){
     return max(max(x0-p.x,p.x-x1),max(y0-p.y,p.y-y1));
@@ -18,9 +24,5 @@ float brandDistance(float2 uv){
 // dx・dy = uv が、右隣・下隣の画素までに動く量。画面の外(筐体・タブレットの材質)は、塗りの一番初めで測って渡す
 float ozaqInk(float2 uv,float2 dx,float2 dy){
     float d=brandDistance(uv);
-    float edge=max((abs(brandDistance(uv+dx)-d)+abs(brandDistance(uv+dy)-d))*.57,.005);
-    return 1.-smoothstep(-edge,edge,d);
+    return ogeEdgeAt(d,abs(brandDistance(uv+dx)-d)+abs(brandDistance(uv+dy)-d),0.);
 }
-#ifndef OGE_BRAND
-float ozaq(float2 uv){return ozaqInk(uv,ogeStep.xy,ogeStep.zw);}
-#endif

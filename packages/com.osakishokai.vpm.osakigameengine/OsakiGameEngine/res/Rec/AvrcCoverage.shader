@@ -55,34 +55,7 @@ Shader "Osaki/OsakiGameEngine/AVRC/Coverage"
             }
             ENDCG
         }
-        // 2番: 代役の絵を、撮った板と同じ形(8×8 マス・背景の黒に重ねた色)にして写す(AvatarRecorder.StandIn)。_Grid.z = 代役の絵の段の数
-        Pass
-        {
-            CGPROGRAM
-            #pragma target 3.0
-            #pragma vertex vert
-            #pragma fragment frag
-            #include "UnityCG.cginc"
-            sampler2D_float _MainTex;
-            struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
-            V vert(float4 p : POSITION, float2 uv : TEXCOORD0) { V o; o.pos = UnityObjectToClipPos(p); o.uv = uv; return o; }
-            float4 _Grid;
-            float4 frag(V i) : SV_Target
-            {
-                float4 sum = 0;
-                [unroll] for (int n = 0; n < 4; ++n) // 板のマス(_Grid.w 画素)が代役の絵より小さい時は 4 点をならす。同じなら画素がそのまま写る
-                {
-                    float2 at = i.uv + (float2(n % 2, n / 2) - 0.5) / (_Grid.xy * _Grid.w * 2.0);
-                    at.y = 1.0 - (1.0 - at.y) * _Grid.y / _Grid.z;
-                    float4 c = at.y < 0.0 ? 0.0 : tex2Dlod(_MainTex, float4(at, 0, 0));
-                    c.rgb = GammaToLinearSpace(c.rgb); // 絵は sRGB の数のまま入っている。板はリニアで書く
-                    sum += float4(c.rgb * c.a, c.a) * 0.25;
-                }
-                return sum;
-            }
-            ENDCG
-        }
-        // 3番: 撮影板(横に _Grid.z マス)に撮れたマスだけを、表のマスへ写す(AvatarRecorder.FlushShot)。_Slot[並び]=表のマス、-1 は空き。ほかのマスは書かない
+        // 2番: 撮影板(横に _Grid.z マス)に撮れたマスだけを、表のマスへ写す(AvatarRecorder.FlushShot)。_Slot[並び]=表のマス、-1 は空き。ほかのマスは書かない
         Pass
         {
             CGPROGRAM

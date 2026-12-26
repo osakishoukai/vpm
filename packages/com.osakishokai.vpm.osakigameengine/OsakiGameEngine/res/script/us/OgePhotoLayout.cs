@@ -1,4 +1,4 @@
-// Generated from game/shelf/photo_layout.json by photo_layout.cjs. Do not edit by hand.
+
 using UnityEngine;
 namespace com.osakishokai.osakigameengine.us
 {

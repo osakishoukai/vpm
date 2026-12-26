@@ -98,7 +98,7 @@ namespace com.osakishokai.osakigameengine.us
             return inputCode == InputVive ? 6 : (inputCode == InputOculus ? 1 : 7);
         }
 
-        // Web(web/exit.js) と共通の端末コード: -1=スマホ, 0=VR, 1=PC, 2=PC+パッド
+        // Web と共通の端末コード: -1=スマホ, 0=VR, 1=PC, 2=PC+パッド
         public static float DeviceStateCode(int device, bool controller)
         {
             if (device == 2) return -1f;
@@ -109,7 +109,7 @@ namespace com.osakishokai.osakigameengine.us
         // Web(ogeWriteExitState) と同じ状態番号 row[14] に出口情報を 1 か所から書く
         // ownerMenu: 1=持ち主のメニュー中(題・結果等) 0=遊び中/観戦 -1=空席の招待
         // <os_rows>
-        // Generated from game/shelf/os_rows.json by os_rows.cjs. Do not edit by hand.
+
         public const int RowExit=14,RowExitEnd=14,RowExitRows=1,RowExitFloats=4;
         public const int RowLogo=15,RowLogoEnd=15,RowLogoRows=1,RowLogoFloats=4;
         public const int RowFx=748,RowFxEnd=776,RowFxRows=29,RowFxFloats=116,RowFxItems=749,RowFxWipe=775;

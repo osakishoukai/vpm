@@ -20,6 +20,7 @@ namespace com.osakishokai.osakigameengine.us
         private bool held;
         public void _Transition(){if(game!=null)OgeMenu._Enter(game.os,OgePlay._Delay());}
         public void _ApplyScene(int value,bool show){
+            topRetry=OgePlay._SeatAgain(topRetry,mode,value);
             mode=value;
             if(menu.activeSelf!=show)menu.SetActive(show);
         }
@@ -30,19 +31,24 @@ namespace com.osakishokai.osakigameengine.us
         public VRCStation station;
         public BoxCollider entry;
         public VRCStation chair;
-        // 体の隠し方のモードごとの席。[0]=床の下(chair と同じ) [1]=使わない(地下300m。声が届かないのでやめた。D-080・D-097。prefab の並びを保つため席だけ残る) [2..]=筐体の上に座る(h の帯ごと。OgeBuilder.HideSeatTopH の順)。
-        // Builder の ApplyHideSeat が入れる。Udon からは VRCStation.animatorController を替えられないので、モードごとに席を分けて持つ。
-        // 目の高さは 0.2m より下げない(D-097。0.01m の最小サイズは VRChat のメニューが見えずリスポーンできなくなった)。
+        // 体の隠し方のモードごとの席。[0]=床の下(chair と同じ) [1]=使わない [2..]=筐体の上に座る。
+
+        // 目の高さは 0.2m より下げない。
         public VRCStation[] chairs;
-        // 筐体の上に座る時の腰の骨の行き先(Builder が形の天板から置く)。
+        // 筐体の上に座る時の腰の骨の行き先。
         public Transform topSpot;
+
+        [HideInInspector] public Vector3[] topSpots=new Vector3[0];
+        [HideInInspector] public Vector3 topEdge;
         public const int TopFirst=2;
-        // 帯の幅(隣の帯と 1.25 倍)と、座る点を決める目の高さ(帯の真ん中 0.2×√1.25。OgeBuilder.HideSeatTopEye と同じ)。
+        // 帯の幅(隣の帯と 1.25 倍)と、座る点を決める目の高さ。
         public const float TopStep=1.25f,TopEye=.2236f;
         // 座った本人の端末だけ: 今の帯・測り直しの回数・次に測る時刻。帯は同じアバターの間は覚えておく。
-        private int topBin=1,topTries;
+        private int topBin=-1,topTries;
         private int topWait;
-        private bool topRetried;
+        private int topRetry; // 天板へ動かない体を座り直させた回数(続けて動かなかった数。動いた・新しく座った・アバターか体の大きさが替わったら 0 から。題へ戻ったら _SeatAgain)
+        private int bodyWas,bodyAway,bodyTimes; // 見える体の置き場(0 = 読めない)・天板に居ない回数・頼まれて座り直した回数
+        private bool bodyAsked;
         private float topFitAt,topLastEye;
         private OgeHideMode hide;
         private float nextHide,hideSearch;
@@ -58,8 +64,14 @@ namespace com.osakishokai.osakigameengine.us
             return TopCount()>0?OgeHideMode.Top:OgeHideMode.Floor;
         }
         private int TopCount(){return chairs==null||topSpot==null?0:Mathf.Max(0,chairs.Length-TopFirst);}
+        // 初めに座る帯は下から 4 つめ(h=0.64)。いちばん脚の長い帯は、席の並びの頭に足した
+        private int TopBin(){return Mathf.Clamp(topBin<0?TopCount()-4:topBin,0,Mathf.Max(0,TopCount()-1));}
+        private Vector3 TopGoal(){
+            int i=TopBin();
+            return topSpots!=null&&i<topSpots.Length?transform.parent.TransformPoint(topSpots[i]):topSpot.position;
+        }
         private int ChairIndex(int m){
-            if(m==OgeHideMode.Top&&TopCount()>0)return TopFirst+Mathf.Clamp(topBin,0,TopCount()-1);
+            if(m==OgeHideMode.Top&&TopCount()>0)return TopFirst+TopBin();
             return 0;
         }
         private VRCStation Chair(int m){
@@ -72,9 +84,8 @@ namespace com.osakishokai.osakigameengine.us
             int m=hideApplied;
             if(!mine||!sitting||capture||changing||leaving||recapturing)return;
             if(Chair(m)==Chair(seatMode)){seatMode=m;return;}
-            topTries=0;topRetried=false;
-            reseat=true;sitting=false;changing=true;
-            ExitLocalSeat();
+            topTries=0;topRetry=0;
+            Away();
             SendCustomEventDelayedFrames(nameof(_Sit),2);
         }
         // 手に持つ盤(宣言 held のあるゲームだけ。無ければ null で、下の口は何もしない)
@@ -155,22 +166,30 @@ namespace com.osakishokai.osakigameengine.us
         private bool triggerA;
         private bool triggerB;
         private bool jump;
-        // 押しのまとめは OgePress(原本 game/shelf/push.ts)。配列の中身と番号の意味もそこ
-        private int[] press=new int[4];
-        private float[] pressT=new float[2];
+        // 押しのまとめは OgePress。配列の中身と番号の意味もそこ
+        private int[] press=new int[OgePress._PressSize()];
+        private int[] enter=new int[OgeEntry._EntrySize()]; // 押しの入口(OgeEntry)の状態
+        private float[] pressT=new float[OgePress._PressTimes()];
         private float forget;
         private bool capture;
         private bool cached;
         private float beganCapture;
         // 1つの筐体は同時に1人。持ち主(Owner)が先に届いた1人を holder にし、全員へ知らせる。
         // 負けた人は座らず外へ出る。撮影は持ち主になってから始める(録画の部品を2人で取り合わない)。
-        // 札の決まりは OgeClaim(原本 game/shelf/claim.ts)。始まりの値は _Init と同じ(Start の前に知らせが来ても空席に見える)
+        // 札の決まりは OgeClaim。始まりの値は _Init と同じ(Start の前に知らせが来ても空席に見える)
         private int[] claim={-1,-1,-1,0,0};
-        private float[] claimT=new float[2];
+        private float[] claimT=new float[OgeClaim._TimeSize()];
         private int player{get{return OgeClaim._Player(claim);}}
         private bool claimed{get{return OgeClaim._Claimed(claim);}}
         // 席の持ち主(playerId)。出口がイベントの送り主を確かめるのに使う。
         public int _Holder(){return OgeClaim._Holder(claim);}
+        // 見る端末: 遊ぶ人(who)の便りが届くたびに出口が呼ぶ。真なら、その人を見てよい
+        public bool _HeardFrom(int who){
+            int was=player;
+            bool ok=OgeClaim._HeardFrom(claim,claimT,who,Time.time);
+            if(player!=was&&rec!=null)rec._TryCached(player);
+            return ok;
+        }
         // 札の頼み(足し算の印)を小さい番号から順にする。送ると自分にもすぐ届いてここへ戻る事があるので、4 から先は 1 つだけ
         private void Ask(int ask,int who){
             Mine();
@@ -260,10 +279,21 @@ namespace com.osakishokai.osakigameengine.us
         private void PointUse(bool down,bool left)
         {
             if(down)pointLeft=left;
-            else if(pointDown&&left!=pointLeft)return;
+            else if(!pointDown||left!=pointLeft)return; // 押していない手・取り消した後の「離した」は渡さない
             pointDown=down;
             var at=PointSpot();
             game._PointAt(at.x,at.y,down?1:2,false);
+        }
+        private void PointDrop(){if(!pointDown)return;pointDown=false;game._PointAt(-1f,-1f,3,false);}
+        // 「動かす」と「指して選ぶ」が替わった: 触ったままの指・釦と、引いたままの引き金は、離すまで効かない
+        private bool pointWas;
+        private void PointSwap()
+        {
+            bool now=game._PointWanted();
+            if(now==pointWas)return;
+            pointWas=now;
+            _StickOff();_PadLand();_PointCancel();PointDrop();
+            OgeEntry._EntryDrop(enter,768);actionA=false;actionB=false;
         }
         private void PointMove()
         {
@@ -276,7 +306,7 @@ namespace com.osakishokai.osakigameengine.us
             var at=PointSpot();
             game._PointAt(at.x,at.y,0,false);
         }
-        protected override void PointFinger(int act){if(!PointGame())return;var at=FingerAt();game._PointAt(at.x*OgeBus.GameWidth,at.y*OgeBus.GameHeight,act,true);}
+        protected override void PointFinger(int act){if(game==null||!mine||act!=3&&!PointGame())return;var at=FingerAt();game._PointAt(at.x*OgeBus.GameWidth,at.y*OgeBus.GameHeight,act,true);}
         protected override bool PointBoard(){return game!=null&&game._PointWanted();}
 
         // 未着席のデスクトップだけは視線の中心を使う。
@@ -402,8 +432,7 @@ namespace com.osakishokai.osakigameengine.us
             if(OgeMenu._View(game.os)!=panelView||OgeMenu._Cards(game.os)!=panelMask||OgeMenu._Device(game.os)!=panelDevice)return;
             int id=panelIds[index];
             if(!mine){centerTap=false;game._PointPress(id);return;}
-            _Reserve();
-            game._MenuPress(id,0,0,false,false,false,0);
+            game._Card(id);
         }
         // uGUI の SendCustomEvent は引数を渡せないため、池の番号だけを中継。
         public void _Panel0(){PanelClick(0);}
@@ -419,7 +448,8 @@ namespace com.osakishokai.osakigameengine.us
         public void _Panel10(){PanelClick(10);}
         private GameObject exitHint;
         private Material a4;
-        private float eyeBefore,eyeInSeat;
+        private float eyeBefore,eyeInSeat,eyeBack; // 前の・席で下げた・戻された高さ
+        private int eyeAgain;                      // 続けて同じ高さへ戻された数
         private bool eyeChanged;
 
         private void LowerEye(VRCPlayerApi p)
@@ -438,7 +468,7 @@ namespace com.osakishokai.osakigameengine.us
             if(seatMode==OgeHideMode.Top&&TopCount()>0){topFitAt=Time.time+.6f;topLastEye=0f;}else topFitAt=0f;
         }
         private float EyeMin(){return Mathf.Clamp(.20f*transform.parent.lossyScale.y,.2f,1f);}
-        // 筐体の上に座る(D-097): 座った本人の端末で、腰の骨を測って帯(席)と目の高さを決める。
+        // 筐体の上に座る: 座った本人の端末で、腰の骨を測って帯(席)と目の高さを決める。
         // RootT の 1 単位は h×目の高さなので、座る点 S(帯の席で固定)から腰の骨 P までは目の高さに比例する。
         // 目の高さ e' の時の腰は S+(P-S)×e'/e。腰を行き先 topSpot に一番近づける e' を出す。
         // e' が帯の幅(EyeMin〜×1.25)の外なら帯を替えて座り直し、内なら目の高さを e' にする(全員に同期され、見る人の端末も同じ所に座る)。
@@ -452,33 +482,34 @@ namespace com.osakishokai.osakigameengine.us
             if(seat==null||seat!=Chair(OgeHideMode.Top))return;
             var hipsAt=p.GetBonePosition(HumanBodyBones.Hips);
             float e=p.GetAvatarEyeHeightAsMeters();
-            if(hipsAt==Vector3.zero||e<=.05f){if(topWait++<8)topFitAt=Time.time+.5f;return;}
+            if(hipsAt==Vector3.zero||e<=.05f){if(topWait++<8)topFitAt=Time.time+.5f;else _Log(2,1,"腰の骨が読めない 目の高さ="+e);return;} // 出口: 席で体の骨が読めるまで待つ回数
             var s=seat.stationEnterPlayerLocation.position;
             // 画面前の追跡姿勢では、拡大しても天板に届かない。RootT が入るまで帯を決めない。
-            var target=topSpot.position-s;
+            var target=TopGoal()-s;
             var offset=hipsAt-s;
             if(Vector3.Dot(offset.normalized,target.normalized)<.9f||offset.magnitude<target.magnitude*.25f){
                 if(topWait++<3){topFitAt=Time.time+.5f;return;}
-                if(!topRetried){
-                    topRetried=true;
-                    reseat=true;sitting=false;changing=true;
-                    ExitLocalSeat();
-                    SendCustomEventDelayedSeconds(nameof(_Sit),.25f);
-                }
+                topWait=0;
+                float gap=Showing()?0f:OgePlay._SeatGap(topRetry,mode);
+                if(gap>0f){
+                    topRetry++; // 数えるのは座り直した時だけ(遊びの最中に見ただけの分で、使い切らない)
+                    _Log(2,1,"体が天板へ動かない "+topRetry+" 席="+seat.name+" 腰="+transform.parent.InverseTransformPoint(hipsAt).ToString("F2")+" 目の高さ="+e.ToString("F2")+" 間="+gap);
+                    Reseat(gap);
+                } // 0 の時は今の姿勢のまま。4 秒ごとの LookBody がまた測る
                 return;
             }
             topWait=0;
+            if(topRetry>0){_Log(2,1,"体が天板へ動いた "+topRetry+" 席="+seat.name);topRetry=0;}
             var w=(hipsAt-s)/e;
-            float want=Vector3.Dot(topSpot.position-s,w)/Mathf.Max(1e-6f,Vector3.Dot(w,w));
+            float want=Vector3.Dot(target,w)/Mathf.Max(1e-6f,Vector3.Dot(w,w));
             float lo=EyeMin();
             int shift=0;
             if(want<lo*.995f)shift=-Mathf.CeilToInt(Mathf.Log(lo/Mathf.Max(.01f,want))/Mathf.Log(TopStep));
             else if(want>lo*TopStep*1.005f)shift=Mathf.FloorToInt(Mathf.Log(want/lo)/Mathf.Log(TopStep));
-            int bin=Mathf.Clamp(topBin+shift,0,TopCount()-1);
-            if(bin!=topBin&&topTries<6){
+            int bin=Mathf.Clamp(TopBin()+shift,0,TopCount()-1);
+            if(bin!=TopBin()&&topTries<6){
                 topTries++;topBin=bin;
-                reseat=true;sitting=false;changing=true;
-                ExitLocalSeat();
+                Away();
                 SendCustomEventDelayedFrames(nameof(_Sit),2);
                 return;
             }
@@ -489,11 +520,58 @@ namespace com.osakishokai.osakigameengine.us
             if(Mathf.Abs(want-topLastEye)>.002f&&topTries++<6)topFitAt=Time.time+.6f;
             topLastEye=want;
         }
+        // 記念撮影の一覧か写真を出している(見ている間は座り直さない)
+        private bool Showing(){return OgeMenu._List(game.os)||OgeMenu._CardOpen(game.os);}
+        // 座り直しのために席を離れる。前から引いている引き金は、離しても押した事にしない(引き金は、離した時に A か B になる)
+        private void Away()
+        {
+            reseat=true;sitting=false;changing=true;
+            OgeEntry._EntrySee(enter,PadHeld(),false);OgeEntry._EntryDrop(enter,768);
+            ExitLocalSeat();
+        }
+        // 席を空けてから、同じ道で座り直す
+        private void Reseat(float gap)
+        {
+            Away();
+            SendCustomEventDelayedSeconds(nameof(_Sit),gap);
+        }
+        private int BodyAt(Vector3 hips){return hips==Vector3.zero?0:OgePlay._BodyAt(Vector3.Distance(hips,topSpot.position),transform.parent.lossyScale.y);}
+        // この端末で見えている遊ぶ人の体が、天板に居るか。4 秒ごと。本人は測り直しへ、見る端末は本人へ座り直しを頼む
+        // (席に着いた知らせが届いても、体が席の動きに従わない事が在る。ほかの人の体は、本人が座り直す以外に動かせない)
+        private void LookBody()
+        {
+            var p=VRCPlayerApi.GetPlayerById(player);
+            if(game==null||!sitting||changing||TopCount()==0||HideMode()!=OgeHideMode.Top||!Utilities.IsValid(p))return;
+            var hips=p.GetBonePosition(HumanBodyBones.Hips);
+            int at=BodyAt(hips);
+            if(at!=bodyWas){
+                bodyWas=at;var head=p.GetBonePosition(HumanBodyBones.Head); // 声は頭の所から出る
+                _Log(2,1,"見える体"+(mine?" 自分":" 人")+(at==1?" 天板":at==2?" 天板に居ない":" 読めない")+" 腰="+transform.parent.InverseTransformPoint(hips).ToString("F2")+" 足元="+transform.parent.InverseTransformPoint(p.GetPosition()).ToString("F2")+" 頭="+transform.parent.InverseTransformPoint(head).ToString("F2")+" 自分の耳から頭まで="+Vector3.Distance(head,Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position).ToString("F1")+"m 目の高さ="+p.GetAvatarEyeHeightAsMeters().ToString("F2"));
+            }
+            bodyAway=at==2?bodyAway+1:0;
+            if(mine){if(at==2)_TopFit();}
+            else if(OgePlay._BodyAsk(bodyAway))SendCustomNetworkEvent(NetworkEventTarget.All,nameof(NetBodyAway));
+        }
+        [NetworkCallable(2)]
+        public void NetBodyAway()
+        {
+            if(!mine||!Utilities.IsValid(NetworkCalling.CallingPlayer))return;
+            // 本人の側もずれているのか、見る側だけなのかを、全員の記録に残す(後で読めるのは、たいてい見る人の記録だけ)
+            SendCustomNetworkEvent(NetworkEventTarget.All,nameof(NetBodyMine),BodyAt(Networking.LocalPlayer.GetBonePosition(HumanBodyBones.Hips)),NetworkCalling.CallingPlayer.playerId);
+            bodyAsked=true;
+        }
+        [NetworkCallable(2)]
+        public void NetBodyMine(int at,int who)
+        {
+            var from=NetworkCalling.CallingPlayer;
+            if(!Utilities.IsValid(from)||from.playerId!=player)return;
+            _Log(2,1,"体のずれ"+(mine?" 自分":" 人")+(at==1?" 本人の側は天板(見る側だけのずれ)":at==2?" 本人の側もずれている":" 本人の側は読めない"));
+        }
         private void RestoreEye()
         {
             var p=Networking.LocalPlayer;
             if(eyeChanged&&Utilities.IsValid(p)&&eyeBefore>.05f)p.SetAvatarEyeHeightByMeters(eyeBefore);
-            eyeChanged=false;eyeBefore=0f;eyeInSeat=0f;
+            eyeChanged=false;eyeBefore=0f;eyeInSeat=0f;eyeBack=0f;eyeAgain=0;
         }
 
         private const string AnchorName="__Ozaq_OGE_Audio_1";
@@ -502,7 +580,7 @@ namespace com.osakishokai.osakigameengine.us
         [System.NonSerialized] public Transform watchPanel;
         private OgeDeck[] decks=new OgeDeck[0];
         // 音: 全OGEでBGM2+効果音8。
-        // どの台を鳴らすか・混ぜ率(soundTarget)・効果音の枠(effectBudget)は OgeHall(原本 game/shelf/hall.ts)が距離だけで決め、hub が配る。
+        // どの台を鳴らすか・混ぜ率(soundTarget)・効果音の枠(effectBudget)は OgeHallが距離だけで決め、hub が配る。
         // 下の配列は hub が台の番号で引く物。台は途中で増えるので HallRoom で長さをそろえ、毎回詰め直す
         private float[] hallDist=new float[0],hallGain,hallGoal,hallWeight;
         private int[] hallFlag,hallSlots;
@@ -515,13 +593,12 @@ namespace com.osakishokai.osakigameengine.us
         }
         [System.NonSerialized] public float soundGain,soundTarget;
         [System.NonSerialized] public int effectBudget;
-        // 大きさの正はこの配列(OgeLevel。原本 game/shelf/level.ts)。soundGain・soundTarget・wantsSong は、ほかの台(古い版の台も)が欄の名前で読み書きする写し
-        [System.NonSerialized] public float[] loud=new float[12];
+        // 大きさの正はこの配列。soundGain・soundTarget・wantsSong は、ほかの台(古い版の台も)が欄の名前で読み書きする写し
+        [System.NonSerialized] public float[] loud=new float[OgeLevel._Size()];
         // 観る側の重さ(決まり「観る側の重さ」): hub が全台の段を決め、1フレームの観戦予算を配る。
         [System.NonSerialized] public int viewTier=2;
         private float viewWeight;
         private bool viewSeen;
-        private bool viewNear;
         private int viewFrame=-1,viewClaims;
         private float viewUsed;
         private float viewLastClaim=-1f; // 最後に予算claimが通った時刻(15Hz保証の待ち。判断は OgeViewOs._ClaimAllow)
@@ -604,39 +681,39 @@ namespace com.osakishokai.osakigameengine.us
             OgeLevel._Target(loud,soundTarget);
             int step=OgeLevel._Step(loud,dt);
             soundGain=OgeLevel._Gain(loud);
-            _TrimEffects();
-            if(step==1){_Silence();if(music&&music.isPlaying)music.Pause();}
-            if(step!=2)return;
+            if(OgeLevel._Stops(step)){_Silence();if(music&&music.isPlaying)music.Pause();}
+            if(!OgeLevel._Sounds(step))return;
             if(songs!=null)_SongTurn(dt);
             int go=OgeLevel._Resume(loud,!music||music.isPlaying);
-            if(go==1)music.Play();
-            else if(go==2){music.UnPause();if(!music.isPlaying)music.Play();}
+            if(OgeLevel._Plays(go))music.Play();
+            else if(OgeLevel._Wakes(go)){music.UnPause();if(!music.isPlaying)music.Play();}
             _ApplyVolumes();
         }
         public void _ApplyVolumes()
         {
             if(music)music.volume=OgeLevel._Music(loud);
-            for(int i=0;i<EffectLimit;i++){
-                var s=effects[i];if(!s)continue;
-                s.volume=OgeLevel._Effect(loud,slotVolume[i]);
-                if(voice)s.mute=voice.mute;
-            }
+            _Speak();
         }
-        // 使える口が減ったら、OgeMix が選んだ口を止める
-        private void _TrimEffects()
+        // 効果音: OSが言った口で、止める・鳴らす・大きさを当てるだけ
+        private void _Speak()
         {
-            float now=Time.unscaledTime;
-            int slot=OgeMix._Trim(mix,started,ends,now,effectBudget);
-            while(slot>=0){
-                if(effects[slot])effects[slot].Stop();
-                _HeardTaken(0);
-                slot=OgeMix._Trim(mix,started,ends,now,effectBudget);
+            OgeLevel._Target(loud,soundTarget);
+            OgeMix._Frame(mix,mixLen,started,ends,ask,how,note,loud,Time.unscaledTime,effectBudget);
+            for(int i=0;i<EffectLimit;i++){
+                var s=effects[i];
+                if(!s){if(ask[i]>1&&tracing)OgeTrace._Heard(trace,ask[16+i],9,0);continue;}
+                if((ask[i]&1)!=0)s.Stop();
+                s.volume=how[i];
+                if((ask[i]&2)!=0){s.clip=sounds[ask[8+i]];s.pitch=how[8+i];s.Play();}
             }
+            _Told();
         }
-        // 観戦・待機・見える範囲の判断は共通の元 game/shelf/view.ts(OgeViewOs)。出口に式を書かない
-        // 全台の観戦の段を決める(_ChooseSound と同じ hub・同じ周期)。視界の外・10m超は止める(0)。
+        // 頼んだ音がどうなったか(回の記録)
+        private void _Told(){if(tracing)for(int i=0;i<note[0];i++)OgeTrace._Heard(trace,note[1+i*3],note[2+i*3],note[3+i*3]);}
+
+        // 全台の観戦の段を決める(_ChooseSound と同じ hub・同じ周期)。視界の外・10m超は計算を止める(0)。
         // ただし 4m 以内は顔の向きを見ない: 台の横で自撮りすると、頭は画面を向かないがカメラには写る。
-        // 4〜10m で視界の外の台は計算だけ止め、画面は消さずに最後の絵を残す。
+        // 止めた台の画面は、どれだけ離れても消さず、最後の絵を残す。
         // 見えている一番近い1台は見ている台(4: 計算60Hz・描画毎フレーム・予算claimの対象外)、
         // 2台目は近い観戦(2)、ほかは間引く(1)。遊んでいる本人(3)は削らない。
         public void _ChooseView()
@@ -657,7 +734,6 @@ namespace com.osakishokai.osakigameengine.us
                 float dist=delta.magnitude;
                 float dot=dist>0.001f?Vector3.Dot(forward,delta/dist):1f;
                 d.viewSeen=OgeViewOs._Seen(dist,dot);
-                d.viewNear=OgeViewOs._Near(dist);
                 d.viewWeight=OgeViewOs._Weight(dot,dist);
                 if(d.watchPanel){
                     Vector3 tablet=d.watchPanel.position-head.position;
@@ -684,12 +760,11 @@ namespace com.osakishokai.osakigameengine.us
                     d.viewTier=tier;
                     // 本人の台と一番見ている台の画面は、筐体より先に描く。画面のすぐ裏は筐体の面で、後から描くと
                     // 画面に隠れる所まで筐体の材質を塗っていた(画面と同じ広さ)。隠れがちなほかの台・タブレットは後のまま。
-                    d.bus.screen.sortingOrder=tier>=3?-1:0;
+                    d.bus.screen.sortingOrder=OgeViewOs._Front(tier)?-1:0;
                     if(Utilities.IsValid(d.game))d.game._ViewTier(tier);
                 }
-                // ゲーム側の _ViewTier が段0で画面を消しても、近くの台は写真に写るので残す
-                bool show=OgeViewOs._Show(tier,d.viewNear);
-                if(d.bus.screen.enabled!=show)d.bus.screen.enabled=show;
+                // 前の雛形で組んだゲームは、段 0 で自分の画面を消す。同じコマのうちに戻す
+                if(!d.bus.screen.enabled)d.bus.screen.enabled=true;
             }
         }
         // 観戦の1フレーム予算(PC見込みms)。通常は合計1.0ms、盛り上がる瞬間・結果は2.0msまで。
@@ -708,11 +783,18 @@ namespace com.osakishokai.osakigameengine.us
             viewUsed+=estMs;viewClaims++;from.viewLastClaim=now;
             return true;
         }
+        // 観る人のワールドの BGM を止めてよいか、画面の真ん中から耳までを測る。台ごとに自分で測る(hub が古い版の台でも、段 0 でも、出たら必ず返す)
+        private void _HearWorld()
+        {
+            if(mine||opts==null||!music)return;
+            bool on=wantsSong&&soundTarget>0f&&Utilities.IsValid(Networking.LocalPlayer);
+            opts._Hear(on,on?Vector3.Distance(bus.screen.transform.position,Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position):0f);
+        }
         public void _FocusSound(bool focus)
         {
             audible=focus;
             soundTarget=focus?1f:0f;
-            if(!focus){effectBudget=0;_DropQueue(4);}
+            if(!focus)effectBudget=0;
         }
         public void _SongStart()
         {
@@ -727,34 +809,26 @@ namespace com.osakishokai.osakigameengine.us
             if(Utilities.IsValid(audioHub))audioHub._ChooseSound();
             if(now&&music){music.UnPause();if(!music.isPlaying)music.Play();_ApplyVolumes();}
         }
-        // 曲が何本もあるゲーム(game json の sounds.songs)。口は music 1 つなので、今の曲が消えてから次を鳴らす。
-        // 判断は OgeMenu._Song*(Web と同じ原本)。番号・音量・下げる量は Panel の _Song が毎フレーム渡す
+        // 曲が何本もあるゲーム。口は music 1 つ。いつ・どの曲へ・頭からか・大きさは OgeLevel._SongTurn。
+        // ここは言われた曲を鳴らし、止めた所を覚えるだけ。番号・音量・下げる量は Panel の _Song が毎フレーム渡す
         private AudioClip[] songs;
         private float[] songTimes;
-        private int songAt,songWant,songCue,songLast;
-        private float songVolume=1f,songAtVolume=1f,songDuck,songHeard,songLevel;
-        public void _Songs(AudioClip[] list){songs=list;songAt=0;songWant=0;songLast=0;songLevel=0f;songTimes=new float[list==null?0:list.Length];if(list!=null)OgeLevel._Song(loud,0f);if(music&&list!=null&&list.Length>0)music.clip=list[0];}
+        private int songAt,songWant,songCue;
+        private float songVolume=1f,songDuck;
+        public void _Songs(AudioClip[] list){songs=list;songAt=0;songWant=0;songTimes=new float[list==null?0:list.Length];if(list!=null)OgeLevel._Song(loud,0f);if(music&&list!=null&&list.Length>0)music.clip=list[0];}
         public void _SongPick(int id,float volume,float duck,int cue){songWant=id;songVolume=volume;songDuck=duck;songCue=cue;}
         private void _SongTurn(float dt)
         {
             bool ready=songWant>=0&&songWant<songs.Length&&songs[songWant]!=null;
-            int next=OgeMenu._SongNext(songAt,songWant,ready,true,songLevel);
-            if(next==songWant){
-                bool turn=next!=songAt;
-                bool top=OgeMenu._SongTop(mode,songLevel,turn,songCue,songLast);songLast=songCue;
-                if(turn){
-                    songTimes[songAt]=music.time;songAt=next;music.clip=songs[next];
-                    if(wantsSong){music.Play();OgeLevel._SongPlayed(loud);}
-                    music.time=top?0f:songTimes[next];
-                }else if(top)music.time=0f;
-            }
-            if(songAt==songWant)songAtVolume=songVolume;
-            bool leave=songAt!=songWant&&ready;
-            songLevel=OgeMenu._SongStep(songLevel,leave?0f:OgeMenu._SongWant(OgeLevel._Place(loud),songAtVolume,songDuck),dt,songDuck>songHeard);
-            OgeLevel._Song(loud,songLevel);
-            songHeard=songDuck;
+            int go=OgeLevel._SongTurn(loud,mode,songWant,ready,songVolume,songDuck,songCue,dt),next=OgeLevel._SongId(loud);
+            bool top=OgeLevel._Plays(go);
+            if(next!=songAt){
+                songTimes[songAt]=music.time;songAt=next;music.clip=songs[next];
+                if(wantsSong){music.Play();OgeLevel._SongPlayed(loud);}
+                music.time=top?0f:songTimes[next];
+            }else if(top)music.time=0f;
         }
-        // 曲の位置(秒。負 = 鳴らさない)と下げ具合をゲームが言う時(game json の sounds.bgmFollow)。Web の ogeSongFollow と同じ原本(OgePlay)。
+
         // 見る側(loose)は速さを少し変えて溜まりを保つので、大きくずれた時だけ合わせる(細かく合わせると音が切れる)
         public void _SongFollow(double at,double gain,bool loose)
         {
@@ -763,7 +837,7 @@ namespace com.osakishokai.osakigameengine.us
             double to=OgePlay._SongSeek(music.time,at,music.clip.length);
             if(to>=0)music.time=(float)to;
         }
-        // 振動。判断(揺らしてよい時・模様・上限)は OgePlay._Rumble*(Web と同じ原本)。Panel の _Rumble が本人の刻みの後に呼ぶ。
+        // 振動。判断(揺らしてよい時・模様・上限)は OgePlay._Rumble*。Panel の _Rumble が本人の刻みの後に呼ぶ。
         private int[] rumble=new int[4];
         private int rumbleSide,rumbleCalls;
         private float rumbleAt=-9f;
@@ -786,6 +860,7 @@ namespace com.osakishokai.osakigameengine.us
         private void OnDisable(){
             if(mine&&Utilities.IsValid(Networking.LocalPlayer))_LeaveSeat();
             if(eyeChanged||covers||seatMarked)GiveBack(true);
+            if(Utilities.IsValid(opts))opts._LetGo();
             _FocusSound(false);OgeLevel._Cut(loud);soundGain=0f;_Silence();if(music)music.Pause();
             if(anchor){anchor.name=anchorName;anchor=null;}
             if(audioHub==this){
@@ -799,17 +874,23 @@ namespace com.osakishokai.osakigameengine.us
         // 全OGE合計5。ゲームは「鳴らす」と言うだけでよい(宣言は任意の優先度だけ)。
         private const int EffectLimit=8;
         private AudioSource[] effects=new AudioSource[EffectLimit];
-        // 混ぜ方の判断は OgeMix(Web と同じ原本)。ここは言われた口で鳴らす・止めるだけ
-        private int[] mix=new int[536];
-        private float[] mixLen=new float[392];
+        // 混ぜ方の判断は OgeMix。ここは入れ物を持つだけ
+        private int[] mix=new int[OgeMix._Size()];
+        private float[] mixLen=new float[OgeMix._LenSize()];
         private float[] started=new float[EffectLimit];
         private float[] ends=new float[EffectLimit];
-        private float[] slotVolume=new float[EffectLimit];
-        private AudioClip[] incoming=new AudioClip[128];
+        private int[] ask=new int[OgeMix._AskSize()];
+        private float[] how=new float[OgeMix._HowSize()];
+        private int[] note=new int[OgeMix._NoteSize()];
+        private AudioClip[] sounds=new AudioClip[512]; // 音の番号 → 素材。番号の無い頼みは後ろの空きに覚える
         [HideInInspector] public AudioSource[] extraVoices;
         private void InitVoices()
         {
             effects[0]=voice;
+            // 音は画面の真ん中から出す(台の根元は床なので、画面の前に立つ人から遠い)
+            var from=bus.screen.transform.position;
+            if(music)music.transform.position=from;
+            if(voice)voice.transform.position=from;
             for(int i=1;i<EffectLimit;i++){
                 if(extraVoices!=null&&extraVoices.Length>=i)effects[i]=extraVoices[i-1];
                 else if(voice){ // prefab に無い分は voice を写して足す
@@ -818,67 +899,46 @@ namespace com.osakishokai.osakigameengine.us
                     more.transform.localPosition=voice.transform.localPosition;
                     effects[i]=more.GetComponent<AudioSource>();
                 }
-                slotVolume[i]=1f;
+                if(effects[i])effects[i].transform.position=from;
             }
-            slotVolume[0]=1f;
             OgeLevel._Init(loud,music?music.volume:0f,voice?voice.volume:0f);
         }
         // 設定のミュート・3D減衰を全部の口へ写し、大きさを当て直す(大きさは OgeLocalOptions が loud へ入れる)。
         public void _Levels(){
             for(int i=1;i<EffectLimit;i++){
                 var s=effects[i];if(!s||!voice)continue;
-                s.mute=voice.mute;s.maxDistance=voice.maxDistance;s.spatialBlend=voice.spatialBlend;
+                s.mute=voice.mute;s.minDistance=voice.minDistance;s.maxDistance=voice.maxDistance;s.spatialBlend=voice.spatialBlend;
             }
             _ApplyVolumes();
         }
         public void _Silence()
         {
-            _DropQueue(4);
-            for(int i=0;i<EffectLimit;i++){
-                if(effects[i])effects[i].Stop();
-                OgeMix._Free(mix,ends,i);
-            }
+            OgeMix._Quiet(mix,ends,note);_Told();
+            for(int i=0;i<EffectLimit;i++)if(effects[i])effects[i].Stop();
         }
-        private void _DropQueue(int why)
+        // level = 宣言の大きさ。Panel の _SoundLevel が返す
+        public void _Enqueue(AudioClip sound,int rank){_Queue(_Number(sound),sound,rank,1f,0,100,100);}
+        public void _Enqueue(AudioClip sound,int rank,float level){_Queue(_Number(sound),sound,rank,level,0,100,100);}
+        // 番号を言わない頼み(札の音)の番号。前に頼まれた物ならその番号
+        private int _Number(AudioClip sound)
         {
-            if(tracing)for(int i=0;i<mix[0];i++)OgeTrace._Heard(trace,mix[11+i*4],why,0);
-            OgeMix._Clear(mix);
+            for(int i=511;i>0;i--)if(sounds[i]==null||sounds[i]==sound)return i;
+            return 0;
         }
-        // level = 宣言の大きさ(game json の sounds.levels)。Panel の _SoundLevel が返す
-        public void _Enqueue(AudioClip sound,int rank){_Queue(sound,rank,1f,0,100,100);}
-        public void _Enqueue(AudioClip sound,int rank,float level){_Queue(sound,rank,level,0,100,100);}
-        private void _Queue(AudioClip sound,int rank,float level,int mark,int volume,int pitch)
+        private void _Queue(int id,AudioClip sound,int rank,float level,int mark,int volume,int pitch)
         {
             if(!sound){if(mark!=0)OgeTrace._Heard(trace,mark,2,0);return;}
-            int ticket=OgeMix._Add(mix,mixLen,sound.GetInstanceID(),rank,sound.length,level,mark);
-            if(ticket>=0){incoming[ticket]=sound;if(volume!=100||pitch!=100)OgeMix._Tune(mixLen,ticket,volume,pitch);}
-            else if(mark!=0)OgeTrace._Heard(trace,mark,3,0);
-        }
-        public void _MixAt(float now)
-        {
-            if(effectBudget<=0||soundTarget<=0f){_DropQueue(4);return;}
-            _TrimEffects();
-            for(int i=0;i<mix[0];i++){
-                int slot=OgeMix._Pick(mix,mixLen,started,ends,i,now,effectBudget);
-                if(slot<0){if(tracing)OgeTrace._Heard(trace,mix[4],mix[3],0);continue;}
-                var s=effects[slot];
-                if(tracing)_HeardTaken(mix[4]);
-                if(!s){if(tracing)OgeTrace._Heard(trace,mix[4],9,0);continue;}
-                slotVolume[slot]=OgeMix._Gain(mix,mixLen);
-                s.clip=incoming[mix[1]];
-                s.pitch=OgeMix._Rate(mix,mixLen);
-                _ApplyVolumes();
-                s.Play();
-                if(tracing)OgeTrace._Heard(trace,mix[4],s.mute||s.volume<.001f?8:0,OgeTrace._Played(slot,s.volume));
-            }
-            OgeMix._Clear(mix);
+            sounds[id]=sound;
+            int ticket=OgeMix._Add(mix,mixLen,id,rank,sound.length,level,mark);
+            if(ticket<0){if(mark!=0)OgeTrace._Heard(trace,mark,3,0);}
+            else if(volume!=100||pitch!=100)OgeMix._Tune(mixLen,ticket,volume,pitch);
         }
 
         // ---- 回の記録 ----
         // 開発の版(OGE_DEBUG)だけ、遊ぶ本人の回を [OGE] rec の行にする。購入者の手元では tracing が立たず、1 つも組み立てない。
-        // 溜め方は OgeTrace(Web と同じ原本)、行の形は .dev/docs/仕様/回の記録.md、読むのは .dev/tools/oge/replay.cjs
+
         [System.NonSerialized] public bool tracing;
-        private int[] trace=new int[328];
+        private int[] trace=new int[OgeTrace._Size()];
         private int traceLast,traceGap;
         private string traceRun="";
         private int _TraceNow(){return Mathf.RoundToInt(Time.realtimeSinceStartup*1000f);}
@@ -889,7 +949,7 @@ namespace com.osakishokai.osakigameengine.us
             tracing=true;traceLast=_TraceNow();OgeTrace._Open(trace,traceLast);traceRun=seed.ToString();
             OsakiGameEngineLogger.Trace("B "+traceRun+" "+what+" "+seed+" "+help+" "+OgeExit.RumbleName(opts.device).Replace(" ","")+" "+opts.device,start);
         }
-        // この回の当たりの形(まとめた物)。node で回し直す時に、同じ体で回す
+
         public void _TraceBody(int id,int[] pack,int chunk)
         {
             if(!tracing)return;
@@ -910,11 +970,8 @@ namespace com.osakishokai.osakigameengine.us
         // 大きさ(0〜100)と高さ(100 = 元)つき。規則の _SoundAt を使うゲームの出口が呼ぶ
         public void _HearAt(int id,AudioClip sound,int rank,float level,int volume,int pitch)
         {
-            int mark=tracing?OgeTrace._Tag(trace,0,id):0;
-            if(bus.se)_Queue(sound,rank,level,mark,volume,pitch);
-            else if(tracing)OgeTrace._Heard(trace,mark,7,0);
+            _Queue(id,sound,rank,level,tracing?OgeTrace._Tag(trace,0,id):0,volume,pitch);
         }
-        private void _HeardTaken(int by){if(tracing&&mix[5]!=0)OgeTrace._Heard(trace,mix[5],10,OgeTrace._Taken(by,mix[6]));}
         public void _TraceMark(string why)
         {
             if(!tracing)return;
@@ -922,6 +979,8 @@ namespace com.osakishokai.osakigameengine.us
             OgeTrace._Next(trace,_TraceNow());
         }
         public void _TraceEnd(string why){_TraceMark(why);tracing=false;}
+        // 記録には、人の番号を書かない。札がその人の物かだけ
+        private string Tag(int who){int holder=_Holder();return holder<0?" 札=空き":holder==who?" 札=その人":" 札=ほかの人";}
         public void _Log(int channel,int level,string line)
         {
             if(channel<0 || channel>4 || level<1 || level>4 || levels[channel]<level) return;
@@ -991,7 +1050,7 @@ namespace com.osakishokai.osakigameengine.us
         private bool AcceptSeat(VRCPlayerApi p,GameObject source){
             if(!Utilities.IsValid(p))return false;
             if(!p.isLocal){
-                if(!OgeClaim._Seen(claim,p.playerId,expected!=null))return false;
+                if(!OgeClaim._Seen(claim,claimT,p.playerId,expected!=null))return false;
                 nextSeatCheck=Time.time+4f;
             }else{
                 if(expected==null||expected.gameObject!=source||leaving){
@@ -1008,7 +1067,7 @@ namespace com.osakishokai.osakigameengine.us
                 expected=null;
                 if(!OgeClaim._Open(claim,p.playerId)){_Busy();return false;}
             }
-            if(!p.isLocal)_Log(2,3,"席に着いた知らせ 人="+p.playerId+" "+source.name+" 札="+_Holder());
+            if(!p.isLocal)_Log(2,3,"席に着いた知らせ "+source.name+Tag(p.playerId));
             occupied=source;
             return true;
         }
@@ -1026,12 +1085,13 @@ namespace com.osakishokai.osakigameengine.us
             if(game!=null)eyeBefore=p.GetAvatarEyeHeightAsMeters();
             // 持ち主になってから撮る・座る(_Capture・_ChangeSeat が claimed を待つ)。
             Ask(OgeClaim._Sit(claim,claimT,p.playerId,Time.time),0);
-            photo=rec._TryCached(player) || (cached && rec.capPid==player && rec.capSession!=0);
+            // 写真をまだ持っていない人が居れば、残っている写真で済まさず、撮って渡す
+            photo=waitingCount==0&&(rec._TryCached(player) || (cached && rec.capPid==player && rec.capSession!=0));
             capture=!photo&&(game==null||game._BodyWanted());
             if(capture){
                 shownPose=0;
                 if(game!=null)game._Loading(1,rec.frames.Length);
-                loading._Open(bus.screen); // 組み立て(OgeBuilder.ApplyStandardUi)が必ず付ける
+                loading._Open(bus.screen); // 組み立てが必ず付ける
                 beganCapture=Time.time;
                 SendCustomEventDelayedFrames(nameof(_Capture),2);
             }
@@ -1040,7 +1100,7 @@ namespace com.osakishokai.osakigameengine.us
         public override void OnAvatarChanged(VRCPlayerApi p){
             if(!Utilities.IsValid(p)||!p.isLocal)return;
             // VR は撮り直さず今の席に残る。着席中に帯だけを初期値に戻さない。
-            if(!sitting&&!changing)topBin=1;
+            if(!sitting&&!changing)topBin=-1;
             topTries=0;topWait=0;
             cached=false;cachedBeforeJoin=false;
             if(!mine||game==null)return;
@@ -1049,12 +1109,21 @@ namespace com.osakishokai.osakigameengine.us
             // プレイ中・VR では前の写真を使い続け、安全に撮れる時(タイトル復帰・次回着席)に撮り直す。
             recapturePending=true;
             // 撮影中・席を替えている途中でも、前のアバターの高さは忘れる(降りた時に新しい体へ当てない)
-            eyeChanged=false;eyeBefore=0;
+            eyeChanged=false;eyeBefore=0;topRetry=0;
             if(sitting){
                 LowerEye(p);
-                if(mode==0&&(opts==null||opts.device!=1))
+                if(OgePlay._Title(mode)&&(opts==null||opts.device!=1))
                     SendCustomEventDelayedSeconds(nameof(_TryRecapture),1.0f);
             }
+        }
+        // 座ったままメニューで体の大きさを変えた時も、天板に座り直す
+        public override void OnAvatarEyeHeightChanged(VRCPlayerApi p,float was){
+            if(!mine||!sitting||!eyeChanged||seatMode!=OgeHideMode.Top||!Utilities.IsValid(p)||!p.isLocal)return;
+            float eye=p.GetAvatarEyeHeightAsMeters();
+            if(!OgePlay._EyeMoved(eye,eyeInSeat))return;
+            eyeAgain=OgePlay._EyeAgain(eye,eyeBack,eyeAgain);eyeBack=eye;
+            if(OgePlay._EyeGiveUp(eyeAgain))return; // ワールドが高さを守っている。戻し合わず、この席の間はその高さで遊ぶ
+            topTries=0;topRetry=0;LowerEye(p);
         }
         public override void OnPlayerJoined(VRCPlayerApi p){
             if(!Utilities.IsValid(p)||p.isLocal)return;
@@ -1067,7 +1136,7 @@ namespace com.osakishokai.osakigameengine.us
             cached=false;
             if(!mine)return;
             SendCustomEventDelayedSeconds(nameof(_ResyncLateJoin),2.5f);
-            if(sitting&&!capture&&mode==0&&(opts==null||opts.device!=1))
+            if(sitting&&!capture&&OgePlay._Title(mode)&&(opts==null||opts.device!=1))
                 SendCustomEventDelayedSeconds(nameof(_TryRecapture),3.0f);
         }
         public void _ResyncLateJoin(){
@@ -1078,11 +1147,13 @@ namespace com.osakishokai.osakigameengine.us
             // 撮影に失敗した場合は未受取のまま次の着席で再試行し、タイトルで繰り返さない。
             if(!game._BodyWanted())return;
             if(!recapturePending&&(waitingCount==0||!photo))return;
-            if(mode!=0)return;
+            if(!OgePlay._Title(mode))return;
             if(opts!=null&&opts.device==1)return;
             if(rec.rPhase!=0)return;
-            if(Time.time<nextRecaptureAt){
-                SendCustomEventDelayedSeconds(nameof(_TryRecapture),Mathf.Max(.5f,nextRecaptureAt-Time.time));
+            // 人が続けて入っても、本人を何度も撮影の席へ運ばない(1 分に 1 回)
+            float next=nextRecaptureAt+(recapturePending?0f:55f);
+            if(Time.time<next){
+                SendCustomEventDelayedSeconds(nameof(_TryRecapture),Mathf.Max(.5f,next-Time.time));
                 return;
             }
             nextRecaptureAt=Time.time+5f;
@@ -1105,13 +1176,16 @@ namespace com.osakishokai.osakigameengine.us
         public void _Capture(){
             if(!mine||!capture)return;
             if(!claimed){WaitClaim(nameof(_Capture));return;}
+            if(!loading._Full()){SendCustomEventDelayedFrames(nameof(_Capture),1);return;} // 運ぶ所を見せない
             recordingCount=waitingCount;
             cachedBeforeJoin=false;
-            rec.Record();
+            rec.Record(waitingCount==0);
         }
-        // 持ち主の返事を待つ。時間切れは座らず外へ出す(安全柵)。
+        // 持ち主の返事を待つ。4 秒来なければ、そのまま始める(持ち主の端末が黙っていても遊べる。頼みは _ClaimTick が続ける)。
         private void WaitClaim(string next){
-            if(OgeClaim._Wait(claim,claimT,Time.time)==2){_Busy();return;}
+            beganCapture=Time.time; // 札を待つ間は、撮影の上限に数えない(数えると、撮らずに代役で始まる)
+            if(OgeClaim._TimedOut(OgeClaim._Wait(claim,claimT,Time.time))){_Busy();return;}
+            if(claimed)_Log(2,1,"席の札の返事が無い。そのまま始める");
             SendCustomEventDelayedSeconds(next,.1f);
         }
         // 持ち主の札。持ち主だけが決める(OgeGame の応援と同じ型)。先に届いた1人を持ち主にし、全員へ今の持ち主を知らせる。
@@ -1147,11 +1221,11 @@ namespace com.osakishokai.osakigameengine.us
         {
             var from=NetworkCalling.CallingPlayer;
             if(!Utilities.IsValid(from)||!Networking.IsOwner(from,gameObject))return;
-            if(_Holder()!=who)_Log(2,3,"席の札 "+who+" 座っている人="+player);
+            if(_Holder()!=who)_Log(2,3,"席の札"+(who<0?" 空き":who==player?" 座っている人":" ほかの人"));
             // 盤を握った人は席に座らないので、board のある作品は座っている人もここで知る
             Ask(OgeClaim._Heard(claim,claimT,who,Networking.LocalPlayer.playerId,expected!=null,board!=null,Time.time),who);
         }
-        // 先客がいた・時間切れ: 座らせずに外へ出す。暗幕・ロード表示・録画・持ち主の札を閉じる(取り合いで負けた人の画面を固めない)。
+        // 先客がいた: 座らせずに外へ出す。暗幕・ロード表示・録画・持ち主の札を閉じる(取り合いで負けた人の画面を固めない)。
         private void _Busy()
         {
             var me=Networking.LocalPlayer;
@@ -1167,10 +1241,10 @@ namespace com.osakishokai.osakigameengine.us
         // 代役になる理由(撮り損ね・空の写真・読み戻しの失敗)。1回の撮影に1度だけ来る。見る側の端末でも出す。
         public void _OnRecTrouble()
         {
-            _Log(2,1,"代役の理由: "+rec.trouble);
+            OgeKiroku._Stand(rec.trouble);
         }
         // 前に遊んだ時の撮影の結果。Quest で遊んだ後に PC で入れば、PC のログで読める。
-        public void _OnRecPast(){_Log(2,1,"前の撮影 "+rec.past);}
+        public void _OnRecPast(){OgeKiroku._Past(rec.past);}
         public void _OnRecEnd()
         {
             if(!mine || !capture) return;
@@ -1182,7 +1256,7 @@ namespace com.osakishokai.osakigameengine.us
             recordingCount=0;
             cachedBeforeJoin=photo&&!recapturePending&&waitingCount>0;
             cached=photo&&!recapturePending&&waitingCount==0;
-            if(!photo)_Log(2,2,"撮影未取得");
+            OgeKiroku._Photo(photo,photo?"":rec.trouble);
             capture=false;
             _ChangeSeat();
         }
@@ -1190,7 +1264,7 @@ namespace com.osakishokai.osakigameengine.us
         {
             if(!mine || changing || sitting || leaving || capture || recapturing)return;
             if(!claimed){WaitClaim(nameof(_ChangeSeat));return;}
-            changing=true;topTries=0;topWait=0;topRetried=false;
+            changing=true;topTries=0;topWait=0;topRetry=0;bodyAsked=false;bodyTimes=0;bodyWas=0;
             ExitLocalSeat();
             SendCustomEventDelayedFrames(nameof(_Sit),2);
         }
@@ -1207,6 +1281,7 @@ namespace com.osakishokai.osakigameengine.us
             if(!AcceptSeat(p,source))return;
             cushion.enabled=false;
             sitting=true;
+            if(!seatRow){seatRow=true;OgeKiroku._Seat(mine,true,game!=null?game._TraceScene():0);}
             nextSeatCheck=Time.time+4f;
             changing=false;
             if(mine&&reseat){reseat=false;LowerEye(p);exitHint.SetActive(true);if(game!=null)game._Publish();return;}
@@ -1216,7 +1291,7 @@ namespace com.osakishokai.osakigameengine.us
         {
             if(!Utilities.IsValid(p))return;
             if(p.isLocal&&localSeat!=null&&localSeat.gameObject==source)localSeat=null;
-            if(!p.isLocal)_Log(2,3,"席を出た知らせ 人="+p.playerId+" "+source.name+" 札="+_Holder());
+            if(!p.isLocal)_Log(2,3,"席を出た知らせ "+source.name+Tag(p.playerId));
             if(player!=p.playerId||occupied!=source)return;
             occupied=null;
             // 見る台: 遊ぶ人は座った後も椅子を替える(撮影の席→遊ぶ席→高さ合わせ)。札がその人の間は空けない。本当に立った時は札の知らせ(NetHolder)・退出で空く
@@ -1240,10 +1315,12 @@ namespace com.osakishokai.osakigameengine.us
             if(mine&&sitting&&!capture&&!recapturing&&game!=null&&(recapturePending||(photo&&waitingCount>0))&&(opts==null||opts.device!=1))
                 SendCustomEventDelayedSeconds(nameof(_TryRecapture),1.0f);
         }
+        private bool seatRow; // 「座る」の行を書いた。1 回座る間に椅子を替えても 1 行だけ
         private void Release()
         {
             bool sweep=mine&&localSeat!=null;
-            _Log(2,3,"席を空ける 座っていた人="+player+" 札="+_Holder()+" 自分="+mine);
+            if(seatRow){seatRow=false;OgeKiroku._Seat(mine,false,game!=null?game._TraceScene():0);}
+            _Log(2,3,"席を空ける"+Tag(player)+" 自分="+mine);
             expected=null;occupied=null;
             if(game!=null){_Silence();if(mine)game._Release();}
             if(mine)GiveBack(false);
@@ -1272,7 +1349,7 @@ namespace com.osakishokai.osakigameengine.us
             _SongStop();
             jump=false;held=false;
             photo=false;
-            actionA=false;actionB=false;OgePress._PressClear(press,pressT);
+            actionA=false;actionB=false;OgePress._PressClear(press,pressT);OgeEntry._EntryDrop(enter,1023);
             pointing=false;select=0;axisX=0;axisY=0;
             desktopClick=false;desktopAimValid=false;
             triggerA=false;
@@ -1321,7 +1398,7 @@ namespace com.osakishokai.osakigameengine.us
         }
         // ---- 遊ぶ人とワールドに掛けた影響を戻す所(ここ 1 か所) ----
         // 1 行が「戻し方 // 戻す: 何を ← 変える関数」の対。新しく何かを変えるなら、ここへ戻し方を 1 行足す。
-        // 書き忘れ・消し忘れは node の検査(exit_layer.cjs の checkRestore)が止める。* は各作品のクラス。
+
         // 席を立つ・リスポーン・完全リセット・席の取り合いの負け・台が消えた時の全部がここを通る。
         // ゲーム(Port・Panel)が止まっていても戻るよう、台だけで戻す。何も変えていなければ何もしない。振動は 0.12 秒でひとりでに終わるので載せない。
         private void GiveBack(bool now)
@@ -1330,7 +1407,7 @@ namespace com.osakishokai.osakigameengine.us
             expected=null;occupied=null;capture=false;topFitAt=0f;
             RestoreEye();                     // 戻す: 目の高さ ← OgeDeck.LowerEye OgeDeck._TopFit
             _HideView();                      // 戻す: 本人の画面のカメラ(場面を隠した分) ← OgeTouchBoard.Cover
-            if(opts!=null)opts._LetGo();      // 戻す: ワールドの BGM ← OgeLocalOptions.World OgeWorldMute._Take OgeWorldMute.LateUpdate OgeWorldMute.OnEnable
+            if(opts!=null)opts._LetGo();      // 戻す: ワールドの BGM ← OgeLocalOptions.World OgeWorldMute._Take OgeWorldMute.Hold OgeWorldMute.OnEnable
             SeatMark(false);                  // 戻す: 座った印と、印を見て取れなくなる観戦タブレット ← OgeTablet.Occupancy OgeTablet.Launch OgeTablet.ResetVisuals
             if(rec!=null)rec._Respawn();      // 戻す: 撮影(席の行き先・カメラ・光・板) ← AvatarRecorder.GoFar AvatarRecorder.Update
             CloseLoading();                   // 戻す: 読み込みの覆い ← OgeDeck.OnStationEntered
@@ -1393,29 +1470,44 @@ namespace com.osakishokai.osakigameengine.us
         private bool PadDown(){return Input.GetKey(KeyCode.DownArrow);}
         private bool PadLeft(){return Input.GetKey(KeyCode.LeftArrow);}
         private bool PadRight(){return Input.GetKey(KeyCode.RightArrow);}
-        private bool PadA(){return Input.GetKey(KeyCode.Z)||Input.GetKey(KeyCode.J)||Input.GetKey(KeyCode.Return);}
-        private bool PadAPressed(){return Input.GetKeyDown(KeyCode.Z)||Input.GetKeyDown(KeyCode.J)||Input.GetKeyDown(KeyCode.Return);}
+        private bool PadJump(){return Input.GetKey(KeyCode.Return);}
+        private bool PadJumpPressed(){return Input.GetKeyDown(KeyCode.Return);}
+        private bool PadA(){return Input.GetKey(KeyCode.Z)||Input.GetKey(KeyCode.J);}
+        private bool PadAPressed(){return Input.GetKeyDown(KeyCode.Z)||Input.GetKeyDown(KeyCode.J);}
         private bool PadB(){return Input.GetKey(KeyCode.X)||Input.GetKey(KeyCode.K)||Input.GetKey(KeyCode.B);}
         private bool PadBPressed(){return Input.GetKeyDown(KeyCode.X)||Input.GetKeyDown(KeyCode.K)||Input.GetKeyDown(KeyCode.B);}
+        private bool PadInterrupt(){return Input.GetKey(KeyCode.P)||Input.GetKey(KeyCode.Backspace);}
         private bool PadInterruptPressed(){return Input.GetKeyDown(KeyCode.P)||Input.GetKeyDown(KeyCode.Backspace);}
+        private bool PadBack(){return Input.GetKey(KeyCode.Backspace);}
         private bool PadBackPressed(){return Input.GetKeyDown(KeyCode.Backspace);}
-        // 生の印(番号は push.ts の頭)。撮影の間も遊びの間も読む分
+        // 生の印。撮影の間も遊びの間も読む分
         private int PadRaw()
         {
             int raw=(triggerA?1:0)|(triggerB?2:0)|(held?32:0)|(PadInterruptPressed()?4096:0);
             if(opts!=null&&opts.controller)raw|=262144|(Input.GetKeyDown(KeyCode.JoystickButton7)?65536:0);
             return raw;
         }
-        // 遊びの間だけ読む分。actionA・actionB・jump は前のコマから残った物
-        private int PadRawPlay()
+        // 今押している物(OgeEntry の raw)。パッドの番号は Web(exit.js)と同じ並び
+        private int PadHeld()
         {
-            int raw=PadRaw()|(actionA?4:0)|(actionB?8:0)|(jump?16:0)|(PadUp()?131072:0)
-                |(PadAPressed()?64:0)|(PadBPressed()?128:0)|(PadA()?256:0)|(PadB()?512:0)
-                |(PadBackPressed()?1024:0)|(Input.GetKey(KeyCode.Backspace)?2048:0);
-            if(opts.controller)raw|=(Input.GetKeyDown(KeyCode.JoystickButton0)?8192:0)
-                |(Input.GetKeyDown(KeyCode.JoystickButton1)?16384:0)|(Input.GetKeyDown(KeyCode.JoystickButton2)?32768:0);
+            int raw=(PadLeft()?1:0)|(PadRight()?2:0)|(PadUp()?4:0)|(PadDown()?8:0)|(held||padHeld||PadJump()?16:0)|(PadA()?32:0)|(PadB()?64:0)
+                |(PadInterrupt()?128:0)|(PadBack()?192:0)|(triggerA?256:0)|(triggerB?512:0)|(Fingers()?1024:0);
+            if(opts.controller)raw|=(Input.GetKey(KeyCode.JoystickButton0)?16:0)|(Input.GetKey(KeyCode.JoystickButton1)?64:0)
+                |(Input.GetKey(KeyCode.JoystickButton2)?32:0)|(Input.GetKey(KeyCode.JoystickButton7)?128:0);
             return raw;
         }
+        // 前の Update の後に押した物(もう離していても 1 度は効く)
+        private int PadTapped()
+        {
+            int raw=(jump||PadJumpPressed()?16:0)|(PadAPressed()?32:0)|(PadBPressed()?64:0)|(PadInterruptPressed()?128:0)|(PadBackPressed()?192:0)
+                |(actionA?256:0)|(actionB?512:0)|(touchMenu?128:0)|(touchA?32:0)|(touchBurst?OgePlay._Game(mode)?game._ABWanted()?64:32:16:0);
+            if(opts.controller)raw|=(Input.GetKeyDown(KeyCode.JoystickButton0)?16:0)|(Input.GetKeyDown(KeyCode.JoystickButton1)?64:0)
+                |(Input.GetKeyDown(KeyCode.JoystickButton2)?32:0)|(Input.GetKeyDown(KeyCode.JoystickButton7)?128:0);
+            return raw;
+        }
+        // 1/60 秒に 1 回、ゲームの出口が呼ぶ。1 コマの押し
+        public int _Push(){return OgeEntry._EntryPush(enter,leanX,leanY,opts.device==1?lookX:0f,opts.device==1?lookY:0f);}
+        private float leanX,leanY; // スティック・指の台の倒し(キーは混ぜない)
 
         public override void InputJump(bool value,UdonInputEventArgs args){
             if(mine&&!standing){held=value;if(value&&sitting&&(!OgePlay._Paused(mode)||game!=null))jump=true;}}
@@ -1427,7 +1519,7 @@ namespace com.osakishokai.osakigameengine.us
         public int _UpDown(){return OgePlay._StickBits(0f,axisY)>>2;}
         public override void InputMoveVertical(float value,UdonInputEventArgs args){if(mine&&!standing)vertical=value;}
         // 傾きを使うゲームだけ: VR でグリップを握った手が盤を持つ。水平は握った瞬間に 1 回だけ決める。
-        // ここは手の向きと握り・放しを渡すだけ。角度・なめらかさ・持ち替えの決まりは OgePlay(試験は tilt_test.cjs がこの本文を読む)。
+        // ここは手の向きと握り・放しを渡すだけ。角度・なめらかさ・持ち替えの決まりは OgePlay。
         private int tiltHold; // 0 なし・1 左・2 右
         private int tiltKeys;
         private double tiltX,tiltY,tiltBaseX,tiltBaseY,tiltFree=1; // 右・手前への度、握った時の度、放してからの秒
@@ -1489,7 +1581,7 @@ namespace com.osakishokai.osakigameengine.us
             if(standing&&board._Held())return; // 盤の Use は OgeHeld が受ける
             if(args.handType==HandType.LEFT) triggerB=value;
             else triggerA=value;
-            if(PointGame()){PointUse(value,args.handType==HandType.LEFT);if(triggerA&&triggerB)game._PointAt(-1f,-1f,3,false);return;} // 両手は中断の合図
+            if(PointGame()){PointUse(value,args.handType==HandType.LEFT);if(triggerA&&triggerB)PointDrop();return;} // 両手は中断の合図
             // 1 フレームの間に押して離しても、次の Update で一度だけ受ける(着席中・未着席とも共通)。
             if(value&&(!mine||(sitting&&!capture))){
                 if(triggerA&&triggerB)pointing=true;
@@ -1526,7 +1618,7 @@ namespace com.osakishokai.osakigameengine.us
             _LeaveSeat();
         }
         public void _Retry(){if(game!=null&&mine&&!capture&&OgePlay._Retry(mode,game._ResultReady())){PickKey("Again");select=2;pointing=false;}}
-        public void _Point(){if(mine && OgePlay._Menu(mode) && !capture){if(game!=null){int primary=OgePlay._Primary(mode);PickKey(primary==0?"Title":primary==2?"Resume":"Start");}select=1;pointing=false;}}
+        public void _Point(){if(mine && OgePlay._Menu(mode) && !capture){if(game!=null){int primary=OgePlay._Primary(mode);PickKey(OgePlay._PrimaryHome(primary)?"Title":OgePlay._PrimaryResume(primary)?"Resume":"Start");}select=1;pointing=false;}}
         public void _Music(){if(mine&&game!=null)game._Card(5);}
         public void _Effect(){if(mine&&game!=null)game._Card(6);}
 
@@ -1534,11 +1626,12 @@ namespace com.osakishokai.osakigameengine.us
         {
             if(!Utilities.IsValid(audioHub)||!audioHub.gameObject.activeInHierarchy||!audioHub.enabled)JoinAudio();
             if(audioHub==this){_StepSound();if(Time.unscaledTime>=nextCheck){_ChooseSound();_ChooseView();}}
-            if(mix[0]>0)_MixAt(Time.unscaledTime);
+            if(mix[0]>0)_Speak();
             if(tracing&&OgeTrace._Due(trace,_TraceNow()))_TraceMark("-");
 
             if(game!=null&&Time.unscaledTime>=nextHide){
                 nextHide=Time.unscaledTime+.25f;
+                _HearWorld();
                 int hm=HideMode();
                 if(hm!=hideApplied){hideApplied=hm;_HideModeChanged();}
             }
@@ -1548,6 +1641,7 @@ namespace com.osakishokai.osakigameengine.us
             }
             if(Time.time>=nextSeatCheck){
                 nextSeatCheck=Time.time+4f;
+                if(player>=0)LookBody();else{bodyWas=0;bodyAway=0;}
                 Ask(OgeClaim._ClaimTick(claim,claimT,Networking.IsOwner(gameObject),Time.time),0);
                 // 強制退出だけ届かず本人が既に歩き出した場合。固定席にいる間は足元が Enter にある。
                 if(mine&&sitting&&localSeat!=null&&Utilities.IsValid(Networking.LocalPlayer)
@@ -1556,27 +1650,34 @@ namespace com.osakishokai.osakigameengine.us
                 }
             }
             if(mine&&topFitAt>0f&&Time.time>=topFitAt)_TopFit();
+            if(mine&&sitting&&!changing&&!leaving&&!recapturing&&!capture&&seatMode==OgeHideMode.Top&&!Showing()&&OgePlay._BodyRedo(bodyAsked,bodyTimes,mode)){bodyAsked=false;bodyTimes++;Reseat(.25f);}
             RefreshPanels();
             if(!mine){
                 if(!triggerA&&!triggerB){actionA=false;actionB=false;pointing=false;}
                 return;
             }
             if(capture){
-                // 撮影の上限を過ぎても終わらない時は、中断と同じ後始末で閉じる(ロードが進まない固まりを残さない)。
-                if(Time.time>beganCapture+rec.maxTotal+8f){_LeaveSeat();return;}
+                // 撮影の上限を過ぎても終わらない時は、撮影をやめて代役で遊ぶ(ロードが進まない固まりを残さない・席から降ろさない)。
+                if(Time.time>beganCapture+rec.maxTotal+8f){rec._GiveUp();_OnRecEnd();return;}
                 int rawOut=PadRaw()|(touchMenu?524288:0);touchMenu=false;
-                int pose=rec._LoadingPose();
+                int pose=Mathf.Max(shownPose,Mathf.Min(rec._LoadingPose(),rec.frames.Length-1)); // 戻らない・全部を超えない
                 if(pose!=shownPose){shownPose=pose;if(game!=null)game._Loading(pose+1,rec.frames.Length);}
+                OgeEntry._EntrySee(enter,PadHeld(),true);OgeEntry._EntryDrop(enter,1023); // 撮影の間から押したままの物は、離すまで効かない
                 int device=game!=null?opts.device:0;
                 bool quit=OgePress._PressShooting(press,pressT,rawOut,Time.unscaledDeltaTime,device);
                 if(quit){_LeaveSeat();return;}
                 if(Time.time>beganCapture+2f && rec.rPhase==0 && !rec.lastOk)_OnRecEnd();
                 return;
             }
+            if(!sitting&&!leaving&&game!=null){
+                OgeEntry._EntrySee(enter,PadHeld(),_PanelFocus()>=0); // 座り直しの間に押した物は、座った後の 1 コマ目に届く
+                if(!reseat)OgeEntry._EntryDrop(enter,1023); // 初めて座る前から押していた物(椅子を押した引き金など)は、離すまで効かない
+            }
             if(!sitting||leaving||game==null)return;
-            if(probeOpen){jump=false;select=0;OgePress._PressUnhold(pressT);pointing=true;desktopClick=false;return;}
+            if(probeOpen){jump=false;select=0;OgeEntry._EntrySee(enter,PadHeld(),true);OgeEntry._EntryDrop(enter,1023);pointing=true;desktopClick=false;return;}
+            PointSwap();
             bool pointGame=PointGame();
-            if(pointGame)PointMove();else{pointDown=false;_PointCancel();}
+            if(pointGame)PointMove();else{PointDrop();_PointCancel();}
             if(opts.device==0){
                 if(pointGame)desktopClick=false;
                 else if(OgePlay._Game(mode)){desktopClick=false;desktopAimValid=false;}
@@ -1599,16 +1700,20 @@ namespace com.osakishokai.osakigameengine.us
             axisY=OgePress._PressLean(lean.y,PadUp(),PadDown());
             float mag=OgePress._PressScale(axisX,axisY);
             axisX/=mag;axisY/=mag;
-            int scene=OgePress._PressScene(game._CodeActive(),game._TapWanted(),game._ABWanted(),game._LeapWanted(),OgeMenu._Show(game.os),pointGame,pointing);
-            int push=OgePress._PressStep(press,pressT,PadRawPlay(),axisX,axisY,lookX,lookY,Time.unscaledDeltaTime,mode,scene,opts.device);
-            jump=(push&32)!=0;pointing=(push&4096)!=0;
-            actionA=(push&1024)!=0;actionB=(push&2048)!=0;
-            if(jump)keyUntil=Time.time+.11f;
-            if((push&8)!=0 || select==1)confirmUntil=Time.time+.11f;
+            leanX=lean.x;leanY=lean.y;
+            int now=PadHeld(),tap=PadTapped();
+            bool byRay=pointing||pointGame||_PanelFocus()>=0; // 引き金で指している
+            if((tap&~now)!=0)OgeEntry._EntrySee(enter,now|tap,byRay);
+            OgeEntry._EntrySee(enter,now,byRay);
+            bool signal=(tap&240)!=0||OgePlay._StickBits(horizontal,0f)!=0;
+            tap|=now;
+            if((tap&16)!=0&&(jump||PadJumpPressed()||touchBurst))keyUntil=Time.time+.11f;
+            if((tap&32)!=0||select==1)confirmUntil=Time.time+.11f;
+            actionA=triggerA;actionB=triggerB;
             handle.localRotation=Quaternion.Euler(15f*axisY,0,-15f*axisX);
             jumpKey.localPosition=Time.time<keyUntil?Vector3.down*.004f:Vector3.zero;
             confirmKey.localPosition=(actionA || Time.time<confirmUntil)?Vector3.down*.004f:Vector3.zero;
-            backKey.localPosition=(actionB || (push&64)!=0)?Vector3.down*.004f:Vector3.zero;
+            backKey.localPosition=(actionB || (tap&192)!=0)?Vector3.down*.004f:Vector3.zero;
             if(a4){
                 a4.SetVector("_StickXY",new Vector4(axisX,axisY,0f,0f));
                 a4.SetVector("_Lower",new Vector4(
@@ -1616,32 +1721,15 @@ namespace com.osakishokai.osakigameengine.us
                     Mathf.Clamp01(-confirmKey.localPosition.y/.004f),
                     Mathf.Clamp01(-backKey.localPosition.y/.004f),0f));
             }
-            bool ui=pointing;
+            touchMenu=false;touchBurst=false;touchA=false;jump=false;actionA=false;actionB=false;
+            BoardWatch(opts.device==2&&!pointGame&&OgePlay._Watch(mode,game._Live()),signal);
+            int tilt=game._TiltWanted()?TiltMask():0; // メニュー中は手を追うだけで、送らない
             int target=OgeMenu._Point(select);
-            BoardWatch(opts.device==2&&OgePlay._Watch(mode,game._Live()),jump||touchBurst||touchA||OgePlay._StickBits(horizontal,0f)!=0);
-            int touch=(touchMenu?1:0)|(touchBurst?2:0)|(touchA?4:0);
-            touchMenu=false;touchBurst=false;touchA=false;
-            push=OgePress._PressTouch(push,touch,mode,scene,opts.device);
-            int changed=push&7;
-            bool a=(push&8)!=0,b=(push&16)!=0,interrupt=(push&64)!=0,backPressed=(push&128)!=0,confirm=(push&512)!=0,holding=(push&8192)!=0;
-            int mask=OgePress._PressBits(push,axisX,padHeld,scene);
-            if(game._TiltWanted()){int tilt=TiltMask();if(OgePlay._Game(mode))mask|=tilt;} // メニュー中は手を追うだけで、送らない
-
-            // キーの番号(隠しコマンドなど)はゲームが決める。台は押された物を渡すだけ。
-            bool codeBack=game._BackTaken(backPressed);
-            int key=game._Key(changed,a,b,backPressed,OgePlay._Secret((push&256)!=0,ui,select));
-            if(codeBack)interrupt=false;
+            select=0;
+            if(target!=-1)game.card=target;
+            if((tap&255)!=0||OgePlay._StickBits(leanX,leanY)!=0)panelHover=-2;
             if(!triggerA&&!triggerB)pointing=false;
-            int ms=Mathf.RoundToInt(Time.unscaledDeltaTime*1000f);
-            OgeMenu._Clock(game.os,holding||padHeld||actionA||actionB,ms,OgePlay._Delay());
-            OgeMenu._Calm(game.os,ms,holding||jump||held||padHeld||a||b||actionA||actionB);
-            game.logoAlpha=OgeMenu._Logo(game.os,ms,false);
-            bool pushed=target!=-1||changed!=0||confirm||b||interrupt||key!=0;
-            jump=false;select=0;
-            if(changed!=0||confirm)panelHover=-2;
-            if(pushed&&game._MenuPress(target,changed,key,confirm,b,interrupt,mask))return;
-            bool leave=game._Input(mask,key,false,b,false);
-            if(leave)_LeaveSeat();
+            if(game._Koma(OgePlay._Game(mode)?tilt:0,_PanelFocus()))_LeaveSeat();
         }
     }
 }

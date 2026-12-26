@@ -1,11 +1,16 @@
 using System.IO;
+// 包みにすると、作る人の Editor(Assets/_Dev)とは別の組みになる。内輪の口は public にせず、そこにだけ見せる
+[assembly:System.Runtime.CompilerServices.InternalsVisibleTo("Assembly-CSharp-Editor")]
+
 namespace com.osakishokai.osakigameengine.editor
 {
-    // 土台の置き場。道具の側の正は .dev/tools/oge/base_home.json(同じ値かは home_test.cjs が見る)。
+
     // VPM の包みで入れたプロジェクトでは、包みに在る物は包み、残り(音・見本の部屋)は Assets を返す。
     public static class OgeHome
     {
         public const string Assets="Assets/Osaki/OsakiGameEngine",TabletAssets="Assets/Osaki/OgeTablet",Package="com.osakishokai.vpm.osakigameengine";
+        // 枠を付けた時に作る物の置き場。包みの中へは書けないので、いつも買った人の Assets の側(OgeFrame)
+        public const string FrameMade="Assets/Osaki/OgeFrameMade";
         static string Real(string home,string rel)
         {
             string pack="Packages/"+Package+home.Substring(home.LastIndexOf('/'))+"/"+rel;

@@ -19,20 +19,29 @@ namespace com.osakishokai.osakigameengine.us
 
         private void LateUpdate()
         {
-            if(listeners>0 && speaker && !speaker.mute)speaker.mute=true;
+            if(listeners>0)Hold();
+        }
+        // 消している間に誰かが消音を解いた(プレイヤーが鳴らし始めた・別の版の台の消音係が先に返した)なら、返す時は鳴らす。
+        // 初めに見た消音をそのまま戻すと、ワールドの曲が消えたままになる
+        private void Hold()
+        {
+            if(!speaker || speaker.mute)return;
+            original=false;
+            speaker.mute=true;
         }
         public void _GiveBack()
         {
             if(listeners<=0)return;
+            Hold();
             if(--listeners==0 && speaker)speaker.mute=original;
         }
         private void OnDisable()
         {
-            if(listeners>0 && speaker)speaker.mute=original;
+            if(listeners>0 && speaker){Hold();speaker.mute=original;}
         }
         private void OnEnable()
         {
-            if(listeners>0 && speaker)speaker.mute=true;
+            if(listeners>0 && speaker){original=speaker.mute;speaker.mute=true;}
         }
     }
 }

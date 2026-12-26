@@ -7,7 +7,7 @@ using TMPro;
 namespace com.osakishokai.osakigameengine.us
 {
 
-    // 最小サイズ・最小+床の下は D-097 で消した: VRChat のメニューが見えずリスポーンできない。地下300m は声が届かないので消した: D-080・D-097)、全員に同じモード(持ち主が決めてイベントで配る、途中参加も同じ)。
+
     // 台(OgeDeck)は名前 AnchorName で見つけて _Mode() を読む(0.25 秒ごと)。シーンに無ければ、上の席がある台は筐体の上、無い台は床の下(OgeDeck.HideMode)。
     // 同期は家の規約どおり SendCustomNetworkEvent + [NetworkCallable] だけ(同期変数は使わない)。
     [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]

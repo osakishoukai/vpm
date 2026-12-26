@@ -8,7 +8,7 @@ using VRC.Udon.Common.Interfaces;
 namespace com.osakishokai.osakigameengine.us
 {
     // OGE 標準の記念撮影カードと直近結果のログ(最大10件・筐体ごと・全員同期・途中参加対応)の VR の出口。
-    // 絵は描かない: カードとログの窓は game/shelf/photo.glsl(OS の部分)がゲームの画面の 1 枚絵の中に描く(Web と同じ原本)。
+
     // ここは ①ログを持って同期する ②データの行 940〜1021 に書く(_WriteRow。ゲームの出口が毎回呼ぶ)
     // ③席から降ろす・画面に触れて閉じる・透明な当たり判定、という VR だけの仕事。
     [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
@@ -20,7 +20,7 @@ namespace com.osakishokai.osakigameengine.us
         public GameObject dismissObj;
         public GameObject logPanelObj;
         public GameObject[] rowObjs;
-        // OGE の字の札(text.cjs が作る OgeText.png)。ゲームの画面の素材の _OgeText に入れる
+        // OGE の字の札。ゲームの画面の素材の _OgeText に入れる
         public Texture textAtlas;
 
         // 直近結果のログ(0 が最新)
@@ -48,7 +48,7 @@ namespace com.osakishokai.osakigameengine.us
         private bool localCard;
         public void _LocalPress(bool jump, bool trigger)
         {
-            // D-101: 記念撮影の「閉じる」は指す札。ジャンプや余白トリガーでは閉じない。
+
         }
         private bool listOpen;
         private int focusRow = -1;
@@ -80,7 +80,7 @@ namespace com.osakishokai.osakigameengine.us
         public bool _HasLogs() { return logCount > 0; }
         public int _LogCount() { return logCount; }
 
-        // ゲームの出口が画面のデータを送る前に毎回呼ぶ(形は shelf/photo.glsl の頭)。
+        // ゲームの出口が画面のデータを送る前に毎回呼ぶ。
         public void _WriteRow(Color[] row)
         {
             if (row == null || row.Length < OgeExit.RowPhoto + OgeExit.RowPhotoRows) return;
@@ -89,7 +89,7 @@ namespace com.osakishokai.osakigameengine.us
             int ray = listOpen && deck != null ? deck._PanelFocus() : -2;
             int focus = ray == -2 ? focusRow : ray;
             if (view == 0) { row[Base] = new Color(0f, logCount, focus, pressedRow); return; }
-            // 並べ方は OgePhotoOs._Pack(Web と同じ原本)。変わった時だけ作り直し、毎回は写すだけ
+            // 並べ方は OgePhotoOs._Pack。変わった時だけ作り直し、毎回は写すだけ
             if (shotOld || shotView != view || shotCard != activeIndex || shotFocus != focus || shotPressed != pressedRow)
             {
                 shotOld = false; shotView = view; shotCard = activeIndex; shotFocus = focus; shotPressed = pressedRow;
@@ -103,7 +103,7 @@ namespace com.osakishokai.osakigameengine.us
         private bool shotOld = true;
         private int shotView, shotCard, shotFocus, shotPressed;
 
-        // 結果確定時にゲームから呼ぶ。遊ぶ本人の端末から Owner へ送る。stats はゲームが game/<ゲーム>.photo.json で宣言した順の値。
+
         public void _StoreResult(int[] result, int[] stats)
         {
             InitOnce();
@@ -144,6 +144,11 @@ namespace com.osakishokai.osakigameengine.us
         {
             InitOnce();
             if (activeIndex < 0) return;
+            // 自分の画面は、持ち主の返事を待たずに閉じる(持ち主の端末が黙っていると、カードが残って次に座れない)
+            cardId = 0;
+            activeIndex = -1;
+            HideCard();
+            Repaint();
             SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(NetShowCard), 0);
         }
 
@@ -182,7 +187,7 @@ namespace com.osakishokai.osakigameengine.us
             Repaint();
         }
 
-        // ログ一覧の行(透明な当たり判定。置き場所は OgePhotoLayout.Row = shelf/photo_layout.json)
+        // ログ一覧の行
         public void _Pick0() { PickLog(0); }
         public void _Pick1() { PickLog(1); }
         public void _Pick2() { PickLog(2); }
@@ -215,8 +220,8 @@ namespace com.osakishokai.osakigameengine.us
                 return;
             }
             int act = OgePhotoOs._Pick(idx, logCount);
-            if (act == 2) { _CloseList(); return; }
-            if (act == 1) _ShowPhoto(idx);
+            if (OgePhotoOs._PickCloses(act)) { _CloseList(); return; }
+            if (OgePhotoOs._PickOpens(act)) _ShowPhoto(idx);
         }
 
         // ---- ネットワーク同期 (Owner が正、全員へ配信、遅刻者には 2.5 秒後に再送) ----
@@ -309,7 +314,7 @@ namespace com.osakishokai.osakigameengine.us
             return s;
         }
 
-        // ---- 画面: 絵は shelf/photo.glsl。ここは札を隠す・触れて閉じる・描き直しを頼むだけ ----
+
         private void HideCard()
         {
             localCard = false;

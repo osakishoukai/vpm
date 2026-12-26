@@ -15,7 +15,7 @@ namespace com.osakishokai.osakigameengine.us
         public const float ScreenPixelScale = 0.00075f; // ScreenW / 1920f
         public const float SeatZ = -1.185f;
         public const float PlaySeatY = 0.45f;
-        // 全ボタン共通の標準レイ距離(D-102): 着席時の目の位置(0, ScreenCenterY, SeatZ)から画面内で最も遠いボタン端(948, 533.17)までの実距離
+        // 全ボタン共通の標準レイ距離: 着席時の目の位置(0, ScreenCenterY, SeatZ)から画面内で最も遠いボタン端(948, 533.17)までの実距離
         // sqrt((ScreenZ - SeatZ)^2 + (468 * GameUnitM)^2 + (263.17 * GameUnitM)^2) = 1.423m に少しの余裕(+0.227m)を足した 1.65m(筐体ローカル座標)。
         public const float RayMaxDist = 1.65f;
         // 画面の四角に対する標準 UI の相対位置(m / Canvas mm。画面の中心・半幅・半高から決める。決まり14)
@@ -52,7 +52,7 @@ namespace com.osakishokai.osakigameengine.us
         public const float GuideOwnerX = -180f;
         public const float GameWidth = 960f, GameHeight = 540f;
         public const float GameUnitM = ScreenW / GameWidth;
-        // 見た目(ui_layout.glsl)と当たり判定(U#・Editor)の共通矩形。game/shelf/ui_layout.json から ui_layout.cjs が生成。
+
         public static string PhoneInput(int channel)
         {
             if (channel == 0) return "Start";
@@ -78,7 +78,7 @@ namespace com.osakishokai.osakigameengine.us
         }
         public static Vector4 UiRect(int view, int btnId, int dev)
         {
-            if (btnId == 1 && (view == 2 || view == 4 || view == 5 || view == 6 || view == 7 || view == 10)) return UiLeaveRect(view, dev);
+            if (btnId == 1 && (view == 2 || view == 4 || view == 5 || view == 6 || view == 7 || view == 10 || view == 31)) return UiLeaveRect(view, dev);
             if (view == 1 && btnId == 10) return new Vector4(480f,334f,260f,68f);
             if (view == 2 && btnId == 0) return new Vector4(480f,334f,260f,56f);
             if (view == 2 && btnId == 2) return new Vector4(65f,510.67f,106f,45f);
@@ -92,7 +92,11 @@ namespace com.osakishokai.osakigameengine.us
             if (view == 5 && btnId == 5) return new Vector4(480f,216f,256f,48f);
             if (view == 5 && btnId == 6) return new Vector4(480f,278f,256f,48f);
             if (view == 5 && btnId == 7) return new Vector4(480f,340f,256f,48f);
+            if (view == 5 && btnId == 8) return new Vector4(172f,216f,208f,48f);
+            if (view == 5 && btnId == 9) return new Vector4(172f,402f,208f,48f);
             if (view == 5 && btnId == 3) return new Vector4(480f,402f,256f,48f);
+            if (view == 31 && btnId == 0) return new Vector4(370f,350f,190f,56f);
+            if (view == 31 && btnId == 2) return new Vector4(590f,350f,190f,56f);
             if (view == 6 && btnId == 7) return new Vector4(75f,510.67f,126f,45f);
             if (view == 6 && btnId == 11) return new Vector4(209f,510.67f,126f,45f);
             if (view == 6 && btnId == 0) return new Vector4(353f,510.67f,146f,45f);
@@ -108,7 +112,7 @@ namespace com.osakishokai.osakigameengine.us
             if (view == 2 && btnId == 9) return new Vector4(116f,318f,200f,48f);
             if (view == 2 && btnId == 5) return new Vector4(112f,64f,208f,40f);
             if (view == 2 && btnId == 6) return new Vector4(848f,64f,208f,40f);
-            if (view == 2 && btnId == 7) return new Vector4(480f,389f,300f,46f);
+            if (view == 2 && btnId == 7) return new Vector4(480f,385f,300f,40f);
             return Vector4.zero;
         }
         // ゲーム座標 (960x540 の中心 x,y と幅 w,高 h) を、画面の四角(ScreenCenterY/ScreenW/ScreenH)と同じ場所の RectTransform へ置く。

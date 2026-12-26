@@ -8,8 +8,8 @@ using VRC.Udon.Common.Interfaces;
 namespace com.osakishokai.osakigameengine.us
 {
     // 盤型の出口(卓)。ここにあるのは VRC にしか無い仕事だけ: イベントの運び・手とレーザー・表をシェーダーへ送る。
-    // 誰の手を受けるか・いつ写しを出すかは OgeDesk(shelf/desk.ts)、規則と姿は OgeBoardGame(ゲームの ts)。
-    // 手順は .dev/tools/oge/board_net_check.cjs の Client と同じ。片方を変えたら両方を変える。
+    // 誰の手を受けるか・いつ写しを出すかは OgeDesk、規則と姿は OgeBoardGame(ゲームの ts)。
+
     [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
     public class OgeBoard : UdonSharpBehaviour
     {
@@ -202,10 +202,10 @@ namespace com.osakishokai.osakigameengine.us
         }
 
         // ---- 回の記録 ----
-        // 開発の版(OGE_DEBUG)だけ、判定役の端末で [OGE] rec の行にする。入力の代わりに、進んだ手を残す。溜め方は OgeTrace、紙は .dev/docs/仕様/回の記録.md
+
         private const int TraceWent=1<<21,TraceCpu=1<<22,TraceAsk=1<<23,TraceDecide=3<<22;
         private bool traceOn;
-        private int[] trace=new int[328];
+        private int[] trace=new int[OgeTrace._Size()];
         private int traceSeed,traceLast,traceGap,cpuMask;
         private int _TraceNow(){return Mathf.RoundToInt(Time.realtimeSinceStartup*1000f);}
         private void _TraceBegin(int seed)
@@ -244,7 +244,7 @@ namespace com.osakishokai.osakigameengine.us
             for(int i=0;i<steps;i++){
                 if(owner)_Judge();else _Follow();
                 if(!started)continue;
-                if(desk._Away(me,away))_Push(2,0);   // 卓を離れた(判断は desk.ts)
+                if(desk._Away(me,away))_Push(2,0);   // 卓を離れた
                 int seat=desk._SeatOf(me);
                 if(seat>=0&&(owned||owner)){
                     if(!_Known(seat,owner))thinking=true;
@@ -275,7 +275,7 @@ namespace com.osakishokai.osakigameengine.us
         }
         private void _Send(int key)
         {
-            // 席の札(番号は board.ts の _SeatTags)
+            // 席の札
             if(key<=-10){if(key>-20)_Push(1,-10-key);else _Push(key==-20?2:3,0);return;}
             int seat=desk._SeatOf(me),seq=game._BoardSeq();
             if(key<0||seat<0)return;
@@ -297,7 +297,7 @@ namespace com.osakishokai.osakigameengine.us
         {
             return Networking.LocalPlayer.GetTrackingData(vr?(left?VRCPlayerApi.TrackingDataType.LeftHand:VRCPlayerApi.TrackingDataType.RightHand):VRCPlayerApi.TrackingDataType.Head);
         }
-        // 手でつかむ駒(選び方は board.ts の _Reach)。reachAt は線の上の距離(0 なら手で直に)
+        // 手でつかむ駒。reachAt は線の上の距離(0 なら手で直に)
         private int _Find(bool left)
         {
             var hand=_Hand(left);Vector3 o=_Local(hand.position);

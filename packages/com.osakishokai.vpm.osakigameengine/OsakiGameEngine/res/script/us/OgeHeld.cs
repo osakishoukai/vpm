@@ -7,7 +7,7 @@ using VRC.Udon.Common.Interfaces;
 
 namespace com.osakishokai.osakigameengine.us
 {
-    // 手に持つ盤(出口。VR だけの物)。宣言 held のあるゲームの筐体にだけ、OgeUnitBuilder が付ける。
+
     // 握った人は、座らずに遊ぶ人になる。盤と床の実際の角度を、標準の傾きとして台(OgeDeck)へ渡すだけで、遊びの判断は書かない。
     // 掴み方・水平・放し方は BiriBiriSparkRail の最後の形と同じ:
     //   掴んだ点が手に付く。掴んだ瞬間の盤は床と平行で、持つ人に正対する。その後は手に固定。

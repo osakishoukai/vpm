@@ -5,6 +5,7 @@ using UnityEditor.Build.Reporting;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UdonSharpEditor;
+using VRC.SDKBase;
 using VRC.Udon;
 using VRC.Udon.Common;
 using com.osakishokai.osakigameengine.us;
@@ -27,7 +28,12 @@ namespace com.osakishokai.osakigameengine.editor
             if (units.Length == 0) return;
             var recorders = units.Select(u => u.GetComponent<AvatarRecorder>()).Where(r => r != null).ToArray();
             foreach (var r in recorders) r.peers = recorders;
-            float ceiling = units.Min(u => u.transform.position.y) - 10f;
+            // 上空に置く。地下は、ワールドの「落ちたら戻る高さ」(-5 の家が在る)より下になり、撮影の途中で出発点へ戻される。
+            float floor = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<VRC_SceneDescriptor>(true))
+                .Select(d => d.RespawnHeightY).DefaultIfEmpty(float.NegativeInfinity).Max() + 5f - Low;
+            var decks = units.Select(u => u.transform.position).ToArray();
+            var physics = scene.GetPhysicsScene();
+            Physics.SyncTransforms();
             var used = new List<Vector3>();
             foreach (var u in units)
             {
@@ -37,9 +43,12 @@ namespace com.osakishokai.osakigameengine.editor
                 if (!u.publicVariables.TryGetVariableValue(nameof(AvatarRecorder.slotPitch), out float pitch))
                     pitch = 8f;
                 Vector3 start = u.transform.position + (r ? r.farOffset : offset);
-                start.y = Mathf.Min(start.y, ceiling);
-                Vector3 center = Candidates(start, Mathf.Max(8f, r ? r.slotPitch : pitch), used.Count)
-                    .First(p => used.All(q => Separate(p - q)));
+                float rise = Mathf.Max(10f, Mathf.Abs((r ? r.farOffset : offset).y));
+                start.y = Mathf.Max(u.transform.position.y + rise, floor);
+                var free = Candidates(start, Mathf.Max(8f, r ? r.slotPitch : pitch), units.Length)
+                    .Where(p => used.All(q => Separate(p - q)) && decks.All(q => Separate(p - q)));
+                // 上の階・屋根に掛からない所。どこも塞がっていれば、ほかの撮影と重ならないだけの所
+                Vector3 center = free.Where(p => Empty(physics, p)).Concat(free).First();
                 used.Add(center);
                 if (r)
                 {
@@ -62,20 +71,27 @@ namespace com.osakishokai.osakigameengine.editor
                 throw new BuildFailedException("OGE: 撮影位置を設定できません " + key);
         }
 
-        // 席・体・左右カメラ・Keep の全軌道は半径4.34m、上下 -2.53～+4.33m 以内。
+        // 席・体・左右カメラ・Keep の全軌道は半径4.34m、上下 -3.4～+5.8m 以内(見下ろし 60 度・傾き 45 度・顔の高さ 3m の端まで)。
+        const float Radius = 4.34f, Low = -3.4f, High = 5.8f;
+
+        // 撮る囲いと、その 2m 下(下の床に立つ人の頭が入る)までに、床・壁・屋根が無い。
+        static bool Empty(PhysicsScene physics, Vector3 p) => physics.OverlapBox(
+            p + Vector3.up * ((High + Low - 2f) / 2f), new Vector3(Radius, (High - Low + 2f) / 2f, Radius),
+            new Collider[1], Quaternion.identity, ~0, QueryTriggerInteraction.Ignore) == 0;
+
         static bool Separate(Vector3 d) =>
             Mathf.Abs(d.y) >= 7.5f || d.x * d.x + d.z * d.z >= 9f * 9f;
 
         static IEnumerable<Vector3> Candidates(Vector3 start, float pitch, int count)
         {
-            // まず自分の足元の5段。深くし続けると遠距離の代替表示になるため、以降は周囲へ広げる。
-            for (int ring = 0; ring <= count; ring++)
-            for (int level = 0; level < 5; level++)
+            // まず自分の真上の3段。見る人から 50m 離れると、撮る人が代わりの姿で描かれるので、以降は周囲へ広げる。
+            for (int ring = 0; ring <= Mathf.Max(3, count); ring++)
+            for (int level = 0; level < 3; level++)
             for (int x = -ring; x <= ring; x++)
             {
                 int z = ring - Mathf.Abs(x);
-                yield return start + new Vector3(x * 10f, -level * pitch, z * 10f);
-                if (z != 0) yield return start + new Vector3(x * 10f, -level * pitch, -z * 10f);
+                yield return start + new Vector3(x * 10f, level * pitch, z * 10f);
+                if (z != 0) yield return start + new Vector3(x * 10f, level * pitch, -z * 10f);
             }
         }
     }

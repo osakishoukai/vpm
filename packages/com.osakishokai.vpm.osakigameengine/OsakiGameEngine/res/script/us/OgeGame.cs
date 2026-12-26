@@ -5,7 +5,7 @@ using VRC.SDK3.UdonNetworkCalling;
 using VRC.Udon.Common.Interfaces;
 namespace com.osakishokai.osakigameengine.us
 {
-    // OGE の土台: 台(OgeDeck)に差し込むゲームの口(.dev/docs/設計メモ.md「土台とゲームの境目」)。
+    // OGE の土台: 台(OgeDeck)に差し込むゲームの口。
     // 台はゲームの中身を知らず、ここの口だけを呼ぶ。ゲームはこれを継いで、下の abstract を書く。
     // 場面の番号は OGE 共通: 0=タイトル 1=始まり 2=遊び中 3=結果。
     // 応援: 送る・確かめる・並べる・名前を出すのは土台。ゲームは CheerLanded(届いた時に何を起こすか)だけ書く。
@@ -38,8 +38,9 @@ namespace com.osakishokai.osakigameengine.us
         public abstract void _Title();
         public abstract void _Publish();
         public abstract void _Settings();
-        // 遊ぶ本人の入力。戻り値 true で台を降りる。
-        public abstract bool _Input(int mask,int keyIn,bool go,bool back,bool interrupt);
+        // 席の本人の 1 フレーム。中で 1 コマの口(_OsKoma)を、進んだ時間の分だけ回す。tilt = 傾き・ray = 光線が乗っている札。戻り値 true で台を降りる。
+        public abstract bool _Koma(int tilt,int ray);
+        [System.NonSerialized] public int card=-1; // 押した札。次の 1 コマが受け取る(-1 無し・-2 余白)
         // 今、遊びが動いている(場面2)。
         public abstract bool _Live();
         // 結果の札を押してよい頃合いか。
@@ -48,26 +49,21 @@ namespace com.osakishokai.osakigameengine.us
         public virtual void _Help(int level){}
         // 遊ぶ人の体の写真を使うか。使わないゲーム("poses": "none")は false にすると、座った時の撮影を待たずに始まる。
         public virtual bool _BodyWanted(){return true;}
-        // 体を撮っている間の進み具合(all=0 で閉じる)。絵は画面の 1 枚絵(chrome.cjs の ogeLoadingPart)が描く。雛形の出口が行 791 へ書く
+        // 体を撮っている間の進み具合(all=0 で閉じる)。絵は画面の 1 枚絵が描く。雛形の出口が行 791 へ書く
         public virtual void _Loading(int now,int all){}
-        // ゲームが隠しの入力(タイトルでの合図)を待っているか。待っている時だけ台は軽い押しをゲームに渡す。
         // 傾き(標準の入力の 1 つ)を使うゲームだけ true。入力の列の 8〜23 ビットに OgePlay._TiltBits が入る。
         public virtual bool _TiltWanted(){return false;}
         // 上下も遊びで使うか(宣言 web.dirBits)
         public virtual bool _UpDownWanted(){return false;}
         // スティックが丸ごと空いている作品か(左右も上下も傾きも使わない)。その時だけ、上に倒してもジャンプになる(OgePlay._StickJump)
         public virtual bool _LeapWanted(){return false;}
+        // 決める押しが 1 つの作品か(ジャンプの押しだけを使い、A・B では何も起きない)。その時だけ、遊びの間は A のキー(Enter・Z・J)もジャンプになる(OgePress._PressStep)
+        public virtual bool _OneWanted(){return false;}
         // A と B を別の働きに使うか(規則が _PushA・_PushB で聞くゲーム)。true の時だけ、台は OgePlay._AB で「どちらを押したか」も渡す
         public virtual bool _ABWanted(){return false;}
         // 傾きの持ち方: true なら、一度握ると持ち、もう一度握ると放す(長く遊ぶゲーム用)。false は握っている間だけ。
         public virtual bool _TiltLatch(){return false;}
         public virtual bool _TapWanted(){return false;}
-        // 隠しの入力が先頭から合っている途中か。途中の間、台は開始・メニュー決定にその入力を使わない。
-        public virtual bool _CodeActive(){return false;}
-        // 方向・A・B・戻る・軽い押しから、ゲームのキーの番号を決める(0=何もない)。
-        public virtual int _Key(int changed,bool a,bool b,bool backKey,bool tap){return OgePlay._Key(changed,a);}
-        // 戻るのキーをゲームが使った(メニューに回さない)か。
-        public virtual bool _BackTaken(bool backKey){return false;}
         // 観る側の重さの段(決まり「観る側の重さ」)。台の集まり(OgeDeck の hub)が距離・視界・近さの順位で決める。
         // 0=止める(見えない・遠い。届いた数字と姿だけ持つ) 1=間引く 2=近い観戦 3=遊んでいる本人(削らない)。
         // ゲームは段に応じて観戦の計算・描画の頻度を落とす。盛り上がる瞬間と最後の数字は段によらず落とさない。
@@ -78,21 +74,19 @@ namespace com.osakishokai.osakigameengine.us
         // OS の入力と出力。ゲームは中身だけを差し込む。
         [System.NonSerialized] public int[] os=new int[34]; // 32 = OS の時計(ms), 33 = 音の合図
         [System.NonSerialized] public float logoAlpha;
-        protected virtual int MenuCommand(int key,int card,int mask,int action){return action;}
-        protected virtual int MenuHelp(){return 0;}
         protected virtual void MenuBegin(int level){}
         protected virtual void MenuSignal(int id){}
-        // 題に足した釦の印(宣言 titleButtons)。Port は return g._OwnMask(); と書く。押しは MenuCommand(g._Press)がゲームへ届ける。
+        // 題に足した釦の印(宣言 titleButtons)。Port は return g._OwnMask(); と書く。押しは 1 コマの口がゲームへ届ける。
         protected virtual int MenuOwn(){return 0;}
         protected virtual void MenuPaint(){}
         public virtual void _MenuTick(){}
         public virtual void _MenuDecide(){}
         private void PlayCue(){
             int cue=OgeMenu._Cue(os);
-            if(cue==1)_MenuTick();
-            else if(cue==2)_MenuDecide();
+            if(OgeMenu._CueMoved(cue))_MenuTick();
+            else if(OgeMenu._CueDecided(cue))_MenuDecide();
         }
-        // op の動きの中身(配り先は menu.ts の表から build が生成する。<op_dispatch_point>・<op_dispatch_menu>)。
+        // op の動きの中身。
         private void OpBegin(){MenuBegin(OgeMenu._Level(os));_Publish();}
         private void OpPause(){deck._SongPause();}
         private void OpResume(){deck._SongContinue();}
@@ -107,7 +101,7 @@ namespace com.osakishokai.osakigameengine.us
         private void OpPhotoList(){if(deck.photoBoard!=null)deck.photoBoard._ToggleList();}
         private void OpPhotoClose(){
             if(deck.photoBoard==null)return;
-            if(OgeMenu._View(os)==9)deck.photoBoard._DismissCard();
+            if(OgeMenu._CardOpen(os))deck.photoBoard._DismissCard();
             else deck.photoBoard._CloseList();
         }
         private void OpSignal(){MenuSignal(OgeMenu._Picked(os));}
@@ -117,12 +111,13 @@ namespace com.osakishokai.osakigameengine.us
             _Settings();
         }
         private void OpRedraw(){}
-        private void OpWatchWindow(){var o=_Options();if(o!=null)o._ApplyWatch(OgeMenu._View(os)==7?17:3);}
+        private void OpWatchWindow(){var o=_Options();if(o!=null)o._ApplyWatch(OgeMenu._WatchOp(os));}
         private void OpWatchVolume(){var o=_Options();if(o!=null)o._ApplyWatch(19);}
         private void OpCheer(){var o=_Options();if(o!=null)o._ApplyWatch(20);}
         private void OpEnter(){deck._Enter();}
         private void OpConsumed(){}
         public void _MenuReset(bool logo){
+            card=-1;
             OgeMenu._Reset(os,logo,deck.bus.bgm,deck.bus.se,OgePlay._Delay());
             OgeMenu._Own(os,MenuOwn());
             logoAlpha=0f;
@@ -130,35 +125,36 @@ namespace com.osakishokai.osakigameengine.us
         // watch/logs は呼び手(options)が自 behaviour 内で用意する。ここから options へ外部呼び出しで取りに行かない。
         // 戻り値は着席した持ち主か。観戦の面の並べ直し(_SyncSurfaces)は呼び手が自前でやる。
         public bool _MenuScene(int scene,float elapsed,bool join,int device,int jumpRow,bool book,bool cursor,bool credits,int watch,bool logs){
+            bool seatedOwner=own&&deck!=null&&deck.mine&&deck.sitting;
+            if(placed)return seatedOwner; // 1 コマの口が、もう並べ終えている
             OgeMenu._Own(os,MenuOwn()); // 題で回した値の番号も毎回渡す(Web の scene と同じ)
             bool ready=OgeMenu._Rested(os);
-            bool seatedOwner=own&&deck!=null&&deck.mine&&deck.sitting;
             OgeMenu._Scene(os,scene,elapsed,OgePlay._Protect(),ready,seatedOwner,true,join,device,jumpRow,logs,credits,book,cursor,seatedOwner?0:watch);
             // 未着席でも本人のレイだけを表示。外れたら方向入力用の選択は残し、光だけ消す。
             OgeMenu._Ray(os,deck._PanelFocus());
-            if(deck!=null)deck._ApplyScene(OgeMenu._Stage(os),OgeMenu._Show(os));
+            Placed();
             return seatedOwner;
         }
+        protected bool placed;
+        protected void Placed(){if(deck!=null)deck._ApplyScene(OgeMenu._Stage(os),OgeMenu._Show(os));}
         public void _MenuFocus(int id){
             if(OgeMenu._List(os)&&deck.photoBoard!=null){
                 if(deck.photoBoard._ListPoint(id))_MenuTick();
                 return;
             }
             if(!own||!OgeMenu._Has(os,id))return;
-            int previous=OgeMenu._Aimed(os);
-            bool changed=OgeMenu._Aim(os,id);
-            if(changed)_MenuTick();
-            if(changed||previous!=OgeMenu._Aimed(os))MenuPaint();
+            if(!OgeMenu._Focus(os,id))return;
+            _MenuTick();
+            MenuPaint();
         }
         public int _Hit(float x,float y){
             int count=deck.photoBoard==null?0:deck.photoBoard._LogCount();
             return OgeMenu._Hit(os,x,y,count);
         }
         public void _PhoneSlot(int slot){
-            deck._Reserve();
-            _MenuPress(16+slot,0,0,false,false,false,0);
+            _Card(OgeMenu._Door(os,16+slot));
         }
-        // 未着席者を含む全員のレイ＋トリガー押し(D-102: ボタンの押し方を OS の 1 か所に集約)。
+        // 未着席者を含む全員のレイ＋トリガー押し。
         public void _PointPress(int id){
             if(deck==null||id<0)return;
             int op=0;
@@ -170,7 +166,7 @@ namespace com.osakishokai.osakigameengine.us
             }
             if(op==0){PlayCue();return;}
             // <op_dispatch_point>
-            // Generated from game/shelf/menu.ts <op_table> by menu_ops.cjs. Do not edit by hand.
+
             if(op==13){OpWatchVolume();PlayCue();return;}
             PlayCue();
             // op 1 開始: 何もしない(着席者の操作)
@@ -190,31 +186,16 @@ namespace com.osakishokai.osakigameengine.us
             if(op==16){OpConsumed();return;}
             // </op_dispatch_point>
         }
-        public bool _Card(int id){
+        // 札が押された。押しは次の 1 コマが受け取る
+        public void _Card(int id){
             if(deck!=null)deck._Reserve();
-            return _MenuPress(id,0,0,false,false,false,0);
+            if(id!=-1)card=id;
         }
-        public bool _MenuPress(int point,int dir,int key,bool confirm,bool back,bool interrupt,int mask){
-            if(!_Mine())return false;
-            logoAlpha=OgeMenu._Logo(os,0,true);
-            MenuPaint();
-            point=OgeMenu._Door(os,point);
-            int card=OgeMenu._Ask(os,point,dir,confirm,back,interrupt,true);
-            if(card==-9)return false;
-            int op=0;
-            if(OgeMenu._Listed(os,card)){
-                if(deck.photoBoard!=null){
-                    op=OgeMenu._AnswerList(os,deck.photoBoard._FocusRow(),dir,confirm,card,deck.photoBoard._LogCount());
-                    deck.photoBoard._SetFocusRow((op>>8)-1);op&=255;
-                }
-                if(op==0){PlayCue();return true;}
-            }else{
-                int action=MenuCommand(OgeMenu._Key(os,key),card,mask,OgeMenu._Action(os,card));
-                op=OgeMenu._Answer(os,card,dir,action,MenuHelp());
-                if(op==0){PlayCue();if(dir!=0)MenuPaint();return false;}
-            }
+        // 1 コマの口が返した札の頼み(op)を 1 度だけ動かす。0 は音の合図だけ。戻り値 true = 回が始まった・題へ戻った・席を降りた
+        protected bool Answer(int op){
+            if(op==0||op==17){PlayCue();return false;} // 17 名前の窓: VRChat は表示名を使うので、出ない
             // <op_dispatch_menu>
-            // Generated from game/shelf/menu.ts <op_table> by menu_ops.cjs. Do not edit by hand.
+
             if(op==11)OpSound();
             PlayCue();
             if(op==1){OpBegin();return true;}
@@ -235,14 +216,14 @@ namespace com.osakishokai.osakigameengine.us
             // </op_dispatch_menu>
             MenuPaint();
             if(op==3||op==4)_Publish();
-            return true;
+            return false;
         }
         // 指して選ぶゲームか(規則に _PointNo がある)と、画面 960×540 の点の受け口。act 0 動いた・1 押した・2 離した・3 取り消し・4 二つ目の釦
         public virtual bool _PointWanted(){return false;}
         public virtual void _PointAt(float x,float y,int act,bool touch){}
         // デスクトップ全画面の視線ポインタ(画面座標 -960..960, -540..540)と左クリック。
         public virtual void _DesktopPoint(Vector2 pos,bool inside,bool moved,bool clicked){}
-        // 記念撮影の中身はゲームが game/<ゲーム>.photo.json で宣言し、背景は glsl の ogePhotoBg に書く(shelf/photo.glsl)。
+
 
         // ---- 完全リセット(土台。インスタンスオーナーの札・OgeDeck.NetFullReset から呼ぶ) ----
         // 全員の端末で、この筐体の見る側の状態を捨てる(OgeDeck が座りを戻した後に呼ばれる)。
