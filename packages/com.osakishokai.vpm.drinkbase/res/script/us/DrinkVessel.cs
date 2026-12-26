@@ -49,6 +49,9 @@ namespace com.osakishokai.vpm.drinkbase.us
         [Tooltip("初めとリセットの時に載っている受け皿(ソーサー・茶托)。無ければ空")]
         public DrinkSaucer homeSaucer;
         [HideInInspector] public DrinkSaucer[] saucers;   // ワールドの全部のソーサー。ビルドと Play で DrinkSaucerProcessor が入れる
+        [HideInInspector] public MeshFilter liquidFilter;   // 空の器を器の面だけで描くための差し替え先。ビルドと Play で DrinkBareMeshProcessor が入れる
+        [HideInInspector] public Mesh fullMesh;
+        [HideInInspector] public Mesh bareMesh;
         [System.NonSerialized] public DrinkSaucer seat;
 
         [System.NonSerialized] public DrinkModifier bag;
@@ -1229,6 +1232,11 @@ namespace com.osakishokai.vpm.drinkbase.us
             float bob = empty ? 0f : -Mathf.Min(tilt.magnitude, 0.4f) * 0.3f;
             mpb.SetVector("_IceSlosh", new Vector4(0f, 0f, bob, 0f));
             drinkRenderer.SetPropertyBlock(mpb);
+            if (liquidFilter != null && fullMesh != null && bareMesh != null)
+            {
+                Mesh want = empty && iceCubes <= 0f && iceCrushed <= 0f ? bareMesh : fullMesh;
+                if (liquidFilter.sharedMesh != want) liquidFilter.sharedMesh = want;
+            }
         }
 
         private float RimVolume()

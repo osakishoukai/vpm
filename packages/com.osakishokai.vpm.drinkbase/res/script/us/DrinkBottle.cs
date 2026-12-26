@@ -200,6 +200,8 @@ namespace com.osakishokai.vpm.drinkbase.us
 
         private Quaternion lastRot;
         private bool wake = true;
+        private bool asleep;
+        private int sleepWait;
 
         // 動かした加速度で水面を傾けるばね(DrinkVessel.StepSlosh と同じ式)。持っていない人にも、同期で動く瓶の動きから同じに揺れる
         private void StepSlosh(Vector3 vel, float rdt)
@@ -217,8 +219,26 @@ namespace com.osakishokai.vpm.drinkbase.us
             if (!sloshing) { tilt = Vector3.zero; tiltV = Vector3.zero; sVel = Vector3.zero; sAcc = Vector3.zero; }
         }
 
+        public override void OnPickup() { wake = true; }
+
         private void Update()
         {
+            if (asleep)
+            {
+                if (!wake)
+                {
+                    if (--sleepWait > 0) return;
+                    sleepWait = 5;
+                    if (transform.position == lastPos && transform.rotation == lastRot) return;
+                    wake = true;
+                }
+                // 寝ていた間の移動を1フレーム分の速さと数えないよう、起きた所から数え直す
+                asleep = false;
+                if (transform.rotation != lastRot) histUntil = Time.time + HistN * HistDt + 0.5f;
+                lastPos = transform.position;
+                lastRot = transform.rotation;
+                lastVel = Vector3.zero;
+            }
             Vector3 pos = transform.position;
             Quaternion rot = transform.rotation;
 
@@ -226,6 +246,8 @@ namespace com.osakishokai.vpm.drinkbase.us
             if (!wake && !sloshing && !capPending && !charging && !drinking && !drinkSync && flow <= 0f && !emitting && pos == lastPos && rot == lastRot && Time.time > histUntil
                 && (pourSource == null || (pourSource.volume <= 0.001f && !pourSource.isPlaying)))
             {
+                asleep = true;
+                sleepWait = Random.Range(1, 6);   // 瓶ごとに見るフレームを散らす
                 lastVel = Vector3.zero;
                 return;
             }
@@ -317,7 +339,7 @@ namespace com.osakishokai.vpm.drinkbase.us
             }
         }
 
-        public Vector3 GetVelocity() { return lastVel; }
+        public Vector3 GetVelocity() { return asleep ? Vector3.zero : lastVel; }
 
         [NetworkCallable(10)]
         public void Net_Drink(bool on)
