@@ -34,30 +34,34 @@ namespace com.osakishokai.osakigameengine.us
             return mark >> 3 & 7;
         }
         public static int _Push(int bits, bool gift) {
-            return (bits & 127) + (gift ? 128 : 0);
+            return bits & 117440511 | (gift ? 16777216 : 0);
+        }
+        public static bool _Gifted(int push) {
+            return (push & 16777216) != 0;
         }
         public static int _Held(int push) {
-            return push & 107;
+            return push & 235;
         }
         public static int _Join(int was, int push) {
-            return was & 148 | push;
+            return was & 117440532 | push | ((push & 16776960) == 0 ? was & 16776960 : 0);
         }
         public static bool _InTail(int at, int now) {
             return now - at < OgeWatchOs._Tail();
         }
         public static int _Size(int n) {
-            return 3 + (n + 1 >> 1);
+            return 3 + n;
         }
         public static void _Put(int[] v, int i, int now, int at, int push) {
-            int k = 3 + (i >> 1);
-            v[k] = v[k] | (now - at + 1 << 8 | push) << (i & 1) * 14;
+            int ab = (push & 16) == 0 ? 0 : 1 + (push >> 25 & 3);
+            v[3 + i] = (now - at + 1) * 5 + ab << 24 | push & 16777199 | push >> 20 & 16;
         }
         public static int _PushOf(int[] v, int i) {
-            return v[3 + (i >> 1)] >> (i & 1) * 14 & 255;
+            int one = v[3 + i];
+            int ab = (one >> 24 & 255) % 5;
+            return one & 16777199 | (one & 16) << 20 | (ab == 0 ? 0 : 16 | ab - 1 << 25);
         }
         public static int _AtOf(int[] v, int i) {
-            int ago = v[3 + (i >> 1)] >> (i & 1) * 14 + 8 & 63;
-            return ago == 0 ? 0 : v[2] + 1 - ago;
+            return v[2] + 1 - ((int)((v[3 + i] >> 24 & 255) / 5));
         }
         public static bool _Due(float since, bool owe) {
             return since > (owe ? OgeWatchOs._Gap() : 2.0d);

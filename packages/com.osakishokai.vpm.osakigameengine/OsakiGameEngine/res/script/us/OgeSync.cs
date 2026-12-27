@@ -161,12 +161,12 @@ namespace com.osakishokai.osakigameengine.us
             if(OgeWatchOs._Old(same,v[2],seen,endAt>=0,over))return;
             if(!same){real=score;BeginWatch(who,v[1],OgeWatchOs._HelpOf(mark),v[2],over);}
             seen=v[2];came=Time.time;
-            for(int i=0;i<(v.Length-3)*2;i++){
+            for(int i=0;i<v.Length-3;i++){
                 int at=OgeWatchOs._AtOf(v,i);
                 if(at<=keyLast)continue;
                 int push=OgeWatchOs._PushOf(v,i);
                 Keep(at,push);
-                if(OgeWatchOs._Is(push,128))gifts++;
+                if(OgeWatchOs._Gifted(push))gifts++;
             }
             int all=OgeWatchOs._GiftsOf(mark);
             if(same&&all!=(gifts&7))gift=true; // 応援の替わり目が落ちた。次のコマで効かせる
@@ -249,7 +249,7 @@ namespace com.osakishokai.osakigameengine.us
                 keyAt[n]=keyAt[i];keyPush[n++]=keyPush[i];
             }
             keyN=n;hold=OgeWatchOs._Held(push);
-            if(cheers&&!ended&&(gift||OgeWatchOs._Is(push,128)))g._Cheer();
+            if(cheers&&!ended&&(gift||OgeWatchOs._Gifted(push)))g._Cheer();
             gift=false;
             g._Tick(OgeWatchOs._Push(push,false));
             OgeUreta._Hear(trace,g,push);

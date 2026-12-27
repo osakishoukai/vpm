@@ -20,8 +20,8 @@ namespace com.osakishokai.osakigameengine.us
         public static bool _Cheers(string trace,bool cheers){return cheers||_Mine(trace);}
         // 届いた応援を、いま効かせてよいか。遊ぶ人だけが聞く。見る人へは、効いたコマで印が届く
         public static bool _Ready(string trace,int tick){return tick>=900||!_Mine(trace);}
-        // 大行進の始まりの印は、押しの 16(このゲームは使わない)。遊ぶ人: 始まったコマ(残り 479)の押しに付ける
-        public static int _Tell(string trace,OgeRule g,int push){return _Mine(trace)?push&~16|((int)g.GetProgramVariable("fever")==479?16:0):push;}
+        // 大行進の始まりの印は、押しの 16(このゲームは使わない。A と B の別も一緒に外す)。遊ぶ人: 始まったコマ(残り 479)の押しに付ける
+        public static int _Tell(string trace,OgeRule g,int push){return _Mine(trace)?push&~100663312|((int)g.GetProgramVariable("fever")==479?16:0):push;}
         // 見る人: 印の付いたコマを回した後に、始まっていなければ始める。もう始まっていれば何もしない
         public static void _Hear(string trace,OgeRule g,int push)
         {
