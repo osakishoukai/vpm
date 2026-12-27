@@ -1,7 +1,7 @@
 {
   "name": "com.osakishokai.vpm.osakigameengine",
   "displayName": "Osaki Game Engine",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "unity": "2022.3",
   "license": "MIT",
   "description": "大崎のゲーム機(OGE)のランタイム。OGE で作ったゲームの筐体が使う U#・エディタ拡張・シェーダー(モデル・画像・音は各作品の側)",
@@ -37,9 +37,7 @@
     "Assets\\Osaki\\OsakiGameEngine\\res\\Screen\\Ozaq.cginc": "09b8f020a0d5116449cd58c2e3cae22e",
     "Assets\\Osaki\\OsakiGameEngine\\res\\Shader\\OSKG_Standard2S.shader": "f78096b69d5c4dc1bb5cf8c6b548bc36",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\Editor\\OgeFrame.cs": "8ba28f22e7ff470a819ba47d34e8ca66",
-    "Assets\\Osaki\\OsakiGameEngine\\res\\script\\Editor\\OgeFramePick.cs": "c94590f9753df424f808e6f550784bcd",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\Editor\\OgeFrameWatch.cs": "db155f71db3f43c3b5f43d4068fb1a62",
-    "Assets\\Osaki\\OsakiGameEngine\\res\\script\\Editor\\OgeFrameWindow.cs": "a01d5626eca3435997eb7b769528da87",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\Editor\\OgeHome.cs": "3aa45ee292abe22e6daf3e5f7bee54b2",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\Editor\\OgeOptionsInspector.cs": "54d066ced23554b48bec4c3832b74957",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\Editor\\OgeRecordingSlots.cs": "0f2a34efa4d6fa548929119520856389",
@@ -106,5 +104,5 @@
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OsakiGameEngineLogger.cs": "bdf5186d0417400789f17b3c0c8aff22",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\com.osakishokai.osakigameengine.us.asmdef": "120cd4b46a4a4ab680dc5ee56375f5f3"
   },
-  "url": "https://github.com/osakishoukai/vpm/releases/download/osakigameengine-0.3.1/com.osakishokai.vpm.osakigameengine-0.3.1.zip"
+  "url": "https://github.com/osakishoukai/vpm/releases/download/osakigameengine-0.3.2/com.osakishokai.vpm.osakigameengine-0.3.2.zip"
 }
