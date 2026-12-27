@@ -95,6 +95,43 @@ namespace com.osakishokai.osakigameengine.editor
             var video=VideoOutputs(roots);
             return roots.SelectMany(r=>r.GetComponentsInChildren<AudioSource>(true)).Where(s=>!OfDeck(s)&&(video.Contains(s)||IsSong(s)));
         }
+        // 消音係は、台ごとに自分の物を、台の下の 1 つの入れ物に持つ。場面の直下には作らない
+        const string Box="OGE 消音係";
+        static OgeWorldMute Gate(Transform deck,AudioSource s)
+        {
+            var box=deck.Find(Box);
+            if(!box)box=Child(deck,Box);
+            var gate=Child(box,Box+" "+s.name).gameObject.AddUdonSharpComponent<OgeWorldMute>();
+            gate.speaker=s;
+            UdonSharpEditorUtility.CopyProxyToUdon(gate);
+            EditorUtility.SetDirty(gate);EditorUtility.SetDirty(UdonSharpEditorUtility.GetBackingUdonBehaviour(gate));
+            return gate;
+        }
+        static Transform Child(Transform parent,string name)
+        {
+            var t=new GameObject(name).transform;t.SetParent(parent,false);
+            Undo.RegisterCreatedObjectUndo(t.gameObject,"音源ごとの消音係");
+            return t;
+        }
+        // 前の版が場面の直下に作った消音係を片付ける(Undo で戻る)。買った人の場面の物なので、作ったままの形で、場面の何からも指されていない物だけ
+        static void Sweep(GameObject[] roots)
+        {
+            var old=roots.Where(Untouched).ToList();
+            if(old.Count==0)return;
+            foreach(var part in roots.SelectMany(r=>r.GetComponentsInChildren<Component>(true)).Where(c=>c)){
+                var at=new SerializedObject(part).GetIterator();bool inside=true;
+                // NetworkIDCollection = VRChat の SDK が、場面の Udon を全部自動で控える表。使っている印ではない
+                while(at.Next(inside)){
+                    inside=at.propertyType!=SerializedPropertyType.String;
+                    if(at.propertyType!=SerializedPropertyType.ObjectReference||at.propertyPath.StartsWith("NetworkIDCollection"))continue;
+                    var to=at.objectReferenceValue;var go=to is Component c?c.gameObject:to as GameObject;
+                    if(go&&go!=part.gameObject)old.Remove(go);
+                }
+            }
+            foreach(var r in old)Undo.DestroyObjectImmediate(r);
+        }
+        static bool Untouched(GameObject r)=>r.name.StartsWith(Box+" ")&&r.transform.childCount==0&&!PrefabUtility.IsPartOfAnyPrefab(r)
+            &&r.GetComponent<OgeWorldMute>()&&r.GetComponents<Component>().Length==3; // Transform・消音係・その Udon
         public static void Wire(OgeLocalOptions panel,bool scan)
         {
             var scene=panel.gameObject.scene;
@@ -105,19 +142,11 @@ namespace com.osakishokai.osakigameengine.editor
             var list=(panel.worldMusic??Array.Empty<AudioSource>()).Where(s=>s&&s.gameObject.scene==scene);
             if(scan)list=list.Concat(Scan(roots));
             var targets=list.Where(s=>!s.transform.IsChildOf(panel.transform)).Distinct().ToArray();
-            var known=roots.SelectMany(g=>g.GetComponentsInChildren<OgeWorldMute>(true)).Where(x=>x.speaker).ToList();
+            var known=panel.GetComponentsInChildren<OgeWorldMute>(true).Where(x=>x.speaker).ToList();
             var links=new List<OgeWorldMute>();
             foreach(var s in targets){
                 var gate=known.FirstOrDefault(g=>g.speaker==s);
-                if(!gate){
-                    var go=new GameObject("OGE 消音係 "+s.name);
-                    UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go,scene);
-                    Undo.RegisterCreatedObjectUndo(go,"音源ごとの消音係");
-                    gate=go.AddUdonSharpComponent<OgeWorldMute>();
-                    gate.speaker=s;known.Add(gate);
-                    UdonSharpEditorUtility.CopyProxyToUdon(gate);
-                    EditorUtility.SetDirty(gate);EditorUtility.SetDirty(UdonSharpEditorUtility.GetBackingUdonBehaviour(gate));
-                }
+                if(!gate)known.Add(gate=Gate(panel.transform,s));
                 links.Add(gate);
             }
             panel.worldMusic=targets;panel.gates=links.ToArray();
@@ -127,6 +156,7 @@ namespace com.osakishokai.osakigameengine.editor
                 if(PrefabUtility.IsPartOfPrefabInstance(item))PrefabUtility.RecordPrefabInstancePropertyModifications(item);
                 EditorUtility.SetDirty(item);
             }
+            Sweep(roots);
             EditorSceneManager.MarkSceneDirty(scene);
         }
     }

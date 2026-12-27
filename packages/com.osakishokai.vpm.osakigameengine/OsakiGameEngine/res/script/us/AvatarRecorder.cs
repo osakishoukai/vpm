@@ -611,6 +611,37 @@ namespace com.osakishokai.osakigameengine.us
             copy.Release();
         }
 
+        // 靴の底を、絵の約束の高さ(マスの上から .816)に合わせる。撮る時の枠は足の骨に付くので、骨から靴の底までの分だけ、絵がずれている。
+        // 立った絵(0 番のマス。撮り損ねた時は、ほかの立ったコマで埋まっている)で 1 回測り(AvrcCoverage.shader の 3 番)、
+        // 丸まりと顔のほかの全部のマスを同じ画素の数だけ縦へ動かす(4 番)。大きい板は作らず、撮影板に 8 マスずつ写して戻す
+        private void Ground()
+        {
+            bool seen = false;
+            for (int d = 0; d < DirsOf(0); d++) for (int i = 0; i < CellsIn(0, d); i++) if (got[CellOf(0, d, 0) + i]) seen = true;
+            if (!seen || (airborne != null && airborne.Length > 0 && airborne[0])) return;
+            bool[] stand = new bool[128];
+            for (int k = 0; k < frames.Length; k++) for (int d = 0; d < DirsOf(k) && !IsFace(k) && !IsTuck(k); d++) for (int i = 0; i < CellsIn(k, d); i++)
+                stand[CellOf(k, d, 0) + i] = true;
+            RenderTexture lift = new RenderTexture(1, 1, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            hitCoverageMat.SetVector("_Grid", new Vector4(cols, rows, ShotSlots, 0f));
+            hitCoverageMat.SetVector("_Sole", new Vector4(footU0, footU1, atlas.width / cols, 0f));
+            VRCGraphics.Blit(atlas, lift, hitCoverageMat, 3);
+            hitCoverageMat.SetTexture("_Lift", lift);
+            int n = 0;
+            for (int c = 0; c < stand.Length; c++)
+            {
+                if (stand[c]) shotTo[n++] = c;
+                if (n < ShotSlots && (c < stand.Length - 1 || n == 0)) continue;
+                while (n < ShotSlots) shotTo[n++] = -1f;
+                n = 0;
+                hitCoverageMat.SetFloatArray("_Slot", shotTo);
+                VRCGraphics.Blit(atlas, ShotTex(), hitCoverageMat, 4);
+                shotPending = true;
+                FlushShot();
+            }
+            lift.Release();
+        }
+
         // Quest はログを取り出しにくいので、本人の最後の撮影の結果を PlayerData に1行だけ残し、次の入室でログに出す。
         private const string PastKey = "OGE_PHOTO";
         [System.NonSerialized] public string past = "";
@@ -1276,6 +1307,7 @@ namespace com.osakishokai.osakigameengine.us
                 // 最後に撮ったコマも撮影板には描けている。表示の板へ写してから、撮れなかったマスを埋める
                 FlushShot();
                 if(lateCells>0) Refill();
+                Ground();
                 if(filledCells>0) Log("FILL 撮り損ね "+lateCells+"か所 → "+filledCells+"マスを撮れたマスで埋めた session="+session);
                 StorePlate();
                 ReadAgain();

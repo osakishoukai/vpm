@@ -23,12 +23,6 @@ namespace com.osakishokai.osakigameengine.editor
             };
         }
 
-        [MenuItem("Tools/Osaki/OGE/タブレットの映す筐体を自動でつなぐ")]
-        static void Menu()
-        {
-            for (int i = 0; i < EditorSceneManager.sceneCount; i++) Bind(EditorSceneManager.GetSceneAt(i));
-        }
-
         public static int Bind(UnityEngine.SceneManagement.Scene scene)
         {
             if (!scene.IsValid() || !scene.isLoaded || EditorApplication.isPlaying) return 0;
