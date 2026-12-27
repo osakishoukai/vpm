@@ -94,6 +94,7 @@ namespace com.osakishokai.osakigameengine.us
         {
             koma++;
             int push=OgeWatchOs._Push(bits,gift);
+            push=OgeUreta._Tell(trace,g,push);
             if(gift)gifts++;
             gift=false;
             if(push!=hold)Keep(koma,push);
@@ -251,6 +252,7 @@ namespace com.osakishokai.osakigameengine.us
             if(cheers&&!ended&&(gift||OgeWatchOs._Is(push,128)))g._Cheer();
             gift=false;
             g._Tick(OgeWatchOs._Push(push,false));
+            OgeUreta._Hear(trace,g,push);
             int now=g._Mode(),stay=OgeWatchOs._Wait(now,ended||OgeWatchOs._Ends(endAt,koma));
             if(stay!=now){g.SetProgramVariable("mode",stay);loud=false;}
             g._OsTick();
