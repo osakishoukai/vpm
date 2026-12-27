@@ -35,20 +35,6 @@ namespace com.osakishokai.osakigameengine.editor
             return Type.GetType(TypeName) != null;
         }
 
-        [MenuItem("Tools/OsakiGameEngine/Ensure Tracking Control DLL")]
-        public static void EnsureMenu()
-        {
-            if (IsAvailable())
-            {
-                Debug.Log("[OGE] tracking control DLL: OK (VRCSDK3A is loaded)");
-                return;
-            }
-            string msg;
-            bool ok = TryInstall(out msg);
-            if (ok) Debug.Log("[OGE] tracking control DLL: " + msg);
-            else Debug.LogError("[OGE] tracking control DLL: " + msg);
-        }
-
         public static string WorldsSdkVersion()
         {
             return ReadPackageVersion(Path.Combine(ProjectRoot(), "Packages", "com.vrchat.worlds", "package.json"));

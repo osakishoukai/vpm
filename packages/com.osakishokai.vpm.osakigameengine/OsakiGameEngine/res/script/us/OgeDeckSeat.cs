@@ -315,8 +315,11 @@ namespace com.osakishokai.osakigameengine.us
         private void RestoreEye()
         {
             var p=Networking.LocalPlayer;
-            if(eyeChanged&&Utilities.IsValid(p)&&eyeBefore>.05f)p.SetAvatarEyeHeightByMeters(eyeBefore);
+            bool back=eyeChanged&&Utilities.IsValid(p)&&eyeBefore>.05f;
+            float high=eyeBefore;
+            // 高さを変えた知らせ(OnAvatarEyeHeightChanged)は、変える命令の中で返る事が在る。先に忘れないと、もう一度下げてしまう
             eyeChanged=false;eyeBefore=0f;eyeInSeat=0f;eyeBack=0f;eyeAgain=0;
+            if(back)p.SetAvatarEyeHeightByMeters(high);
         }
         private const string SeatLock="Ozaq.OGE.Seated.1";
         // 記録には、人の番号を書かない。札がその人の物かだけ

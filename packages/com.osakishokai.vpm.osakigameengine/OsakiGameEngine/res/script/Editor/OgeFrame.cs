@@ -512,7 +512,7 @@ namespace com.osakishokai.osakigameengine.editor
             if(!from||src=="")throw new Exception("台の席に、座りの動きがありません");
             if(Reaches(from,root,yaw))return from;
             // この部品の型が無いまま書き込むと、体を元へ戻す設定が落ちる
-            if(Type.GetType("VRC.SDK3.Avatars.Components.VRCAnimatorTrackingControl, VRCSDK3A")==null)throw new Exception("体を隠す部品(VRCSDK3A.dll)がまだ入っていません。Tools/OsakiGameEngine/Ensure Tracking Control DLL を押してから、もう一度付けてください");
+            if(Type.GetType("VRC.SDK3.Avatars.Components.VRCAnimatorTrackingControl, VRCSDK3A")==null)throw new Exception("体を隠す部品(VRCSDK3A.dll)がまだ入っていません。ネットにつないで Unity を開き直すと、自動で入ります。入ってから、もう一度付けてください");
             if(yaw<-179.99f)yaw+=360f; // -180 度と 180 度は同じ姿勢。計算の端数で分かれて、同じ動きが 2 つ出来る
             string key=Hash128.Compute(AssetDatabase.AssetPathToGUID(src)+root.ToString("F4").Replace("-0.0000","0.0000")+yaw.ToString("F2")).ToString().Substring(0,12);
             string path=Folder+"/Sit_"+key+".controller",move=Folder+"/Sit_"+key+".anim";
