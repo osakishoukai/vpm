@@ -1,7 +1,7 @@
 {
   "name": "com.osakishokai.vpm.osakigameengine",
   "displayName": "Osaki Game Engine",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "unity": "2022.3",
   "license": "MIT",
   "description": "大崎のゲーム機(OGE)のランタイム。OGE で作ったゲームの筐体が使う U#・エディタ拡張・シェーダー(モデル・画像・音は各作品の側)",
@@ -53,6 +53,7 @@
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\AvatarRecorder.cs": "00d2e8d95459fc24bba0573a6bdf5e64",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\AvrcLoading.asset": "811e5333fafe1944babe947963f428e0",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\AvrcLoading.cs": "a03f402b6f9cee14d855f01b4340287b",
+    "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OgeAtlasBody.cs": "2afa28e27ca04b4397e63c2c81051840",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OgeBoardWindow.cs": "51f8a0cc048f43dbafa9c62107c9a7f5",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OgeBodyOs.cs": "1d4317c7e4d5414cb39d3469b520352c",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OgeBus.asset": "9ac3d5b769417dc42b1bd8c115934084",
@@ -96,6 +97,7 @@
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OgeTouchBoard.cs": "72beedb750d589045aeb4e71f44b613d",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OgeTrace.cs": "4f79b389e3614f1388be82ee9b560349",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OgeUiLayout.cs": "606575d386d846c090258623c28bfd1b",
+    "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OgeUreta.cs": "8f4b135066c8c88bc795db1f45172502",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OgeViewOs.cs": "05e5889f480a476da860f6103039385d",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OgeWatchOs.cs": "8ab66cc2b88e1264c8a66c978615363c",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OgeWorldMute.asset": "3283be6a0054ce241af578a05236049f",
@@ -104,5 +106,5 @@
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OsakiGameEngineLogger.cs": "bdf5186d0417400789f17b3c0c8aff22",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\com.osakishokai.osakigameengine.us.asmdef": "120cd4b46a4a4ab680dc5ee56375f5f3"
   },
-  "url": "https://github.com/osakishoukai/vpm/releases/download/osakigameengine-1.0.0/com.osakishokai.vpm.osakigameengine-1.0.0.zip"
+  "url": "https://github.com/osakishoukai/vpm/releases/download/osakigameengine-1.1.0/com.osakishokai.vpm.osakigameengine-1.1.0.zip"
 }

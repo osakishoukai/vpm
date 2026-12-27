@@ -120,15 +120,20 @@ namespace com.osakishokai.osakigameengine.editor
             if(old.Count==0)return;
             foreach(var part in roots.SelectMany(r=>r.GetComponentsInChildren<Component>(true)).Where(c=>c)){
                 var at=new SerializedObject(part).GetIterator();bool inside=true;
-                // NetworkIDCollection = VRChat の SDK が、場面の Udon を全部自動で控える表。使っている印ではない
                 while(at.Next(inside)){
                     inside=at.propertyType!=SerializedPropertyType.String;
-                    if(at.propertyType!=SerializedPropertyType.ObjectReference||at.propertyPath.StartsWith("NetworkIDCollection"))continue;
+                    if(at.propertyType!=SerializedPropertyType.ObjectReference||Ledger(part,at.propertyPath))continue;
                     var to=at.objectReferenceValue;var go=to is Component c?c.gameObject:to as GameObject;
                     if(go&&go!=part.gameObject)old.Remove(go);
                 }
             }
             foreach(var r in old)Undo.DestroyObjectImmediate(r);
+        }
+        // VRChat に上げる時、SDK が場面の Udon を全部自動で控える番号の表(場面の説明の部品の NetworkIDs)か。使っている印ではない。
+        // コードから見える名前は NetworkIDCollection だが、保存される欄の名前は NetworkIDs
+        static bool Ledger(Component part,string path)
+        {
+            return part is VRC.SDKBase.VRC_SceneDescriptor&&path.StartsWith("NetworkIDs.Array.");
         }
         static bool Untouched(GameObject r)=>r.name.StartsWith(Box+" ")&&r.transform.childCount==0&&!PrefabUtility.IsPartOfAnyPrefab(r)
             &&r.GetComponent<OgeWorldMute>()&&r.GetComponents<Component>().Length==3; // Transform・消音係・その Udon

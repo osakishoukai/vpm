@@ -42,13 +42,11 @@ namespace com.osakishokai.osakigameengine.us
         public virtual int _SignalRow(Color[] row){return 0;}
         public virtual void _PackInto(Color[] row,bool photo,bool pause){}
         public virtual int[] _PhotoStats(){return null;}
-        // 始めの欄・今の状態
+        // 始めの欄。_State… の 4 つは、売った版(ひつじ特急 1.0.4 まで)の規則が override を書いているので名前だけ残す。使わない
         public virtual double[] _StartGet(){return null;}
         public virtual void _StartSet(double[] v){}
         public virtual int _StateInts(){return 0;}
         public virtual int _StateReals(){return 0;}
-        public virtual int _CoreInts(){return 0;}
-        public virtual int _CoreReals(){return 0;}
         public virtual void _StateGet(int[] n,double[] s){}
         public virtual void _StateSet(int[] n,double[] s){}
         // 名前や型が作品で違う欄への橋

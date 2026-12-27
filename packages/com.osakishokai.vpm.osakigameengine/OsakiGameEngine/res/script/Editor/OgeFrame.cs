@@ -386,25 +386,12 @@ namespace com.osakishokai.osakigameengine.editor
             copy.transform.localPosition=Vector3.zero;copy.transform.localRotation=own.localRotation;copy.transform.localScale=own.localScale;
             Undo.RegisterCreatedObjectUndo(copy,Made);
         }
-        // レバーとボタン。目印が無い枠では出さない(台の中の見えない節が動くだけ)
+        // レバーとボタンは、枠が自分で持って来た物を台が動かす。持たない枠・目印の無い枠では出さない(台の中の見えない節が動くだけ)
         static void Knobs(OgeDeck deck,Transform frame)
         {
-            Transform Put(string mark,string part)
-            {
-                var at=Mark(frame,mark);if(!at)return null;
-                var own=part=="Stick"?at.Find("Handle"):at.Find("Jump/Press");
-                if(own)return at; // 枠が自分のレバー・ボタンを持って来た。形は枠の物、動かすのは台
-                string path=OgeHome.At("res/Frame/OgeFrameParts.prefab");
-                var kit=AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                if(!kit)throw new Exception("無い: "+path);
-                var copy=Object.Instantiate(kit.transform.Find(part).gameObject,at);copy.name=Made;
-                copy.transform.localPosition=Vector3.zero;copy.transform.localRotation=Quaternion.identity;copy.transform.localScale=Vector3.one;
-                Undo.RegisterCreatedObjectUndo(copy,Made);
-                return copy.transform;
-            }
-            var stick=Put(Stick,"Stick");if(stick)deck.handle=stick.Find("Handle");
-            var keys=Put(Buttons,"Buttons");
-            if(keys){deck.jumpKey=keys.Find("Jump/Press");deck.confirmKey=keys.Find("A/Press");deck.backKey=keys.Find("B/Press");}
+            var stick=Mark(frame,Stick);if(stick&&stick.Find("Handle"))deck.handle=stick.Find("Handle");
+            var keys=Mark(frame,Buttons);
+            if(keys&&keys.Find("Jump/Press")){deck.jumpKey=keys.Find("Jump/Press");deck.confirmKey=keys.Find("A/Press");deck.backKey=keys.Find("B/Press");}
         }
 
         // ---- 床・ふさぎ ----

@@ -24,6 +24,9 @@ namespace com.osakishokai.osakigameengine.us
             int s = clock % 2147483646 + 1;
             return s % 65537 > 65534 ? s - 2 : s;
         }
+        public static int _SeedFirst() {
+            return 1729;
+        }
         public static bool _Idle(float elapsed, bool held) {
             return (double)(elapsed) > (held ? 10 : 5);
         }

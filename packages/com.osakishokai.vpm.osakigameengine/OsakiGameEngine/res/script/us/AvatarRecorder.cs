@@ -354,7 +354,6 @@ namespace com.osakishokai.osakigameengine.us
                 && hitCols == cols && hitRows == rows && hitBits != null;
         }
 
-        public void _ReadMask(int cell,int[] target){ReadRows(cell,0,target);}
         // 65 行目(64)は、縦の合計
         private void ReadRows(int cell,int from,int[] target)
         {
@@ -390,6 +389,14 @@ namespace com.osakishokai.osakigameengine.us
             if (start < 0) return false;
             int x = (int)(u * 64f), y = (int)(v * 64f);
             return (hitBits[start + y * cols * 32 + (x >> 3) * 4] & (1 << (x & 7))) != 0;
+        }
+
+        // 絵から当たりの点を作る板(OgeAtlasBody が使い、使い終えたら手放す)。アバターの写しの板を作るのは、このファイルだけ
+        public RenderTexture _Plate(int w, int h)
+        {
+            RenderTexture t = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            t.filterMode = FilterMode.Point;
+            return t;
         }
 
         private void InvalidateHits()
@@ -510,7 +517,7 @@ namespace com.osakishokai.osakigameengine.us
         private void ReadAgain() { hitTries = 0; hitSession = 0; photoQueued = true; hitQueued = true; }
 
         // ---- 使える写真が無い(撮れない・読み戻せない・何も写っていない・途中で失敗)。前の写真も無ければ、「写真なし」にして終わる ----
-        // 代役の絵と当たりの形は、ゲームの出口が組み立ての時から持っている(雛形 port.cs.txt の StandPack)。撮影も読み戻しも通らない。
+        // 代役の絵はゲームの材質が持っている。どの絵を主人公にするかは出口(OgePort.Hero)が決める。当たりの形は、その絵から OgeAtlasBody が作る。
         private void NoPhoto(int pid, string why)
         {
             Trouble(why);

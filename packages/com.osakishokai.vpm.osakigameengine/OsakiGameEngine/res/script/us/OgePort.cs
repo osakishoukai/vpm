@@ -20,7 +20,6 @@ namespace com.osakishokai.osakigameengine.us
         public AudioClip[] songs; // 曲が 2 つ以上の作品。0 番が題の曲。1 番からは宣言 sounds.songs の順
         // ---- 作品の宣言で変わる所。_Setup(生成)が、つなぐ時に 1 度だけ書く ----
         protected bool foot,photo,titled,pointer,logged,rumbles,follows,paced,tuned,picks;
-        protected string trace; // 回の記録の頭(作品の名前と規則の版)
         protected int[] creditLines,creditGlyphs;
         protected int creditBody,creditCount;
         protected float creditVeil;
@@ -57,10 +56,6 @@ namespace com.osakishokai.osakigameengine.us
             return ok;
         }
         protected override int CheerClock(){return g.tick;}
-        // 応援: 規則の _Cheer を、次のコマの頭に起こす。見る人へは同じコマの印で伝わる
-        protected override void CheerLanded(int donor){
-            if(cheers){g._Cheer();gift=true;}
-        }
         // 指して選ぶ: 台が画面 960×540 の点を渡す。番号に直すのは規則(_PointNo)、送るのは番号だけ
         private bool pointed;
         private float pointX,pointY;
@@ -85,8 +80,7 @@ namespace com.osakishokai.osakigameengine.us
             mat=host._Screen(screen,cards,face,row.Length);
             mat.SetTexture("_Photo",host.rec.atlas);mat.SetTexture("_PhotoMeter",host.rec.photoMeter);
             creditBuf=new float[OgePanel.RowCreditsRows*4];
-            SyncOpen();
-            g._Begin(1729,0);
+            g._Begin(OgePlay._SeedFirst(),0);
             options.credits=creditBody;
             opened=true;options._Device();options._Open();
             _Title();
@@ -97,14 +91,13 @@ namespace com.osakishokai.osakigameengine.us
             var me=Networking.LocalPlayer;
             if(!Utilities.IsValid(me))return;
             EndWatch();own=true;peer=-1;
-            SyncStart();
             options._Device();_MenuReset(true);
             options._ReadBest();deck._SongStart();
         }
         public override void _Release()
         {
-            if(own){Send(-1,0,new int[0]);deck._TraceEnd("席を降りた");}
-            options._OwnerOff();own=false;SyncStop();_MenuReset(false);peer=-1;deck._SongStop();options._State(-1,0,0,false);
+            if(own){SyncStop();deck._TraceEnd("席を降りた");}
+            options._OwnerOff();own=false;_MenuReset(false);peer=-1;deck._SongStop();options._State(-1,0,0,false);
         }
         public override void _ResetView()
         {
@@ -139,16 +132,15 @@ namespace com.osakishokai.osakigameengine.us
         }
         public void _BeginRound(int seed,int help)
         {
-            BodyReady();
+            BodyWear();
             deck._TraceEnd("次の回"); // 規則を始める前に、前の回の最後の場面と得点で記録を閉じる
             ResetRun();
-            round=seed;next=0f;start=g._StartGet();startHelp=help;told=true;
-            if(!core)g._Begin(seed,help);
-            if(core)StateBase(start,seed,help); // 始めた直後の欄を控える。送るのは、これと違う物だけ
+            var start=g._StartGet();
+            round=seed;startHelp=help;told=true;owe=true;
+            g._Begin(seed,help);
             OgeMenu._Enter(os,OgePlay._Delay());
             if(!music.isPlaying)deck._SongStart();
             deck._TraceBegin(trace,seed,help,start);
-            if(body)deck._TraceBody(usedId,usedPack,OgeWatchOs._Chunk());
             Signal();Paint();
         }
         // 今受ける入力(境目の E-8)。釦は、作品が使う物だけが組んで在るので、作品の押しは全部で聞く
@@ -179,13 +171,12 @@ namespace com.osakishokai.osakigameengine.us
                     if(deck.tracing)deck._TraceBits(gift?OgeTrace._Gift(bits):bits);
                     if(live)Record(bits);
                     Signal();
-                    if(core)CoreNote();
                 }
                 if((got&512)!=0){
                     options._WriteBest();options._WriteKeep();
                     if(logged&&deck.photoBoard!=null)deck.photoBoard._StoreResult(os,g._PhotoStats());
                     deck._TraceMark("結果");
-                    next=0f;
+                    owe=true;
                 }
                 if(Answer(got&255))return false; // 回が始まった・題へ戻った・席を降りた
                 home=(got&1024)!=0;
@@ -197,8 +188,6 @@ namespace com.osakishokai.osakigameengine.us
             if(rumbles)panel._Rumble(deck);
             Placed();
             placed=true;Paint();placed=false;
-            bool flows=OgePlay._Flows(OgeMenu._Title(os),paused);
-            Beat(flows);
             return false;
         }
         private float idleAt,idlePhase=-1f,idleDebt;
@@ -225,7 +214,6 @@ namespace com.osakishokai.osakigameengine.us
             }
             idleDebt=OgePlay._DebtLeft(idleDebt,steps);
             Paint();
-            if(own)Beat(false);
         }
 
         // ---- 音と絵 ----
@@ -243,32 +231,37 @@ namespace com.osakishokai.osakigameengine.us
         protected override void Paint()
         {
             if(follows)deck._SongFollow(g._OsSongAt(),g._OsGain(),!own);
-            if(paced)deck._SongRate(own||replaying?g._OsRate():1f); // 曲の速さ(宣言 sounds.rate)
+            if(paced)deck._SongRate(g._OsRate()); // 曲の速さ(宣言 sounds.rate)
             int run=own?round:seenRound;
             options._State(peer,run,g._Mode(),paused);
-            // 見る人の画面だけ、数字がなめらかに動く。絵の数を詰める間だけ差し替えて、必ず戻す
-            bool glide=OgeWatchOs._Glides(scored,replaying);
-            double real=0;
-            if(glide){
-                real=g._OsScore();
-                bool over=OgeWatchOs._Over(OgePlay._Ended(g._Mode()),skipping,paused); // 止めた時は、この後もう描かないので正の値で止める
-                shown=OgeWatchOs._ScoreGlide(real,shown,Time.unscaledTime-shownTime,over);
-                shownTime=Time.unscaledTime;
-                g._OsScoreSet(OgeWatchOs._ScoreSeen(shown));
-            }
+            FaceOn();
             if(foot)Foot();
             bool asPhoto=photo&&Photo();
             g._PackInto(row,asPhoto,paused);
-            if(glide)g._OsScoreSet(real);
+            FaceOff();
             ShowLocal();
         }
-        // 遊ぶ人の体の写真が、この端末の板に在るか。絵だけに使う(無ければ代役の絵)。当たりが代役の形の回は、見る人の端末でも絵を代役にする
-        private bool Photo(){return (!body||usedId!=standId)&&!OgePlay._AtTitle(g._Mode())&&deck.rec.capSession!=0&&deck.rec.capPid==(own?Networking.LocalPlayer.playerId:peer);}
+        // どの絵を主人公にするか。写真か代役かで分かれるのは、ここだけ(絵も、当たりの形も、この答えに従う。当たりを作る側は知らない)
+        // 当たりを使う作品の遊ぶ人は、遊びの間に写真が出来ても次の回まで替えない(絵と当たりを同じ物にそろえる)
+        private int shotNow; // 使う写真の番号(0 = 代役)
+        private bool Shot()
+        {
+            if(!own||!body||!_Live())shotNow=deck.rec.HitReady()&&deck.rec.capPid==(own?Networking.LocalPlayer.playerId:peer)?deck.rec.capSession:0;
+            return shotNow!=0&&shotNow==deck.rec.capSession;
+        }
+        private int heroAt; // 前に答えた写真の番号(0 = 代役)。同じ板に別の写真が入った時も、当たりを読み直させる
+        protected override Texture Hero()
+        {
+            int at=Shot()?deck.rec.capSession:0;
+            if(at!=heroAt){heroAt=at;bodyOf=null;}
+            return at!=0?deck.rec.atlas:mat.GetTexture("_Akane");
+        }
+        private bool Photo(){return Shot()&&!OgePlay._AtTitle(g._Mode());}
         // 写真の足の裏の高さ(絵だけ)。体の形を読み終えるまでは 0(規則の既定の高さ)
         private int footOf;
         private void Foot()
         {
-            int now=Photo()&&deck.rec.HitReady()?deck.rec.capSession:0;
+            int now=Photo()?deck.rec.capSession:0;
             if(footOf==now)return;
             footOf=now;g._OsLookFoot(now==0?0f:deck.rec._FootLine());
         }

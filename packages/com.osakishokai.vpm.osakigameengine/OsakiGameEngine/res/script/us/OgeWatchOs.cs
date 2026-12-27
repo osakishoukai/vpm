@@ -3,71 +3,117 @@ namespace com.osakishokai.osakigameengine.us
 {
     public static class OgeWatchOs
     {
-        public static bool _Skip(bool on, int back) {
-            return on ? back > 48 : back > 150;
+        public static float _Gap() {
+            return ((float)(0.2d));
         }
-        public static float _SkipMs() {
-            return 4.0f;
+        public static int _Tail() {
+            return 48;
         }
-        public static bool _Go(bool rolling, int back, bool last) {
-            return rolling || back >= 44 || last;
+        public static int _Behind() {
+            return 60;
         }
-        public static float _Rate(int back, bool last) {
-            return back > 100 ? ((float)(1.12d)) : back < 10 && !last ? ((float)(0.9d)) : 1.0f;
+        public static int _Mark(bool stopped, bool run, bool ended, int help, int rank, int gifts) {
+            if (!run) {
+                return 0;
+            }
+            return (stopped ? 1 : 0) + 2 + (ended ? 4 : 0) + ((gifts & 7) << 3) + (help << 8) + (ended ? rank << 16 : 0);
         }
-        public static float _Gap(bool live) {
-            return live ? 0.5f : 2.0f;
+        public static int _Gone() {
+            return 64;
         }
-        public static bool _GoNear(bool rolling, int back, bool last) {
-            return rolling || back >= 36 || last;
+        public static bool _Is(int mark, int bit) {
+            return (mark & bit) != 0;
         }
-        public static float _GapNear(bool live) {
-            return live ? 0.125f : 2.0f;
+        public static int _HelpOf(int mark) {
+            return mark >> 8 & 255;
         }
-        public static int _Plan(bool skipping, bool rolling, bool near, int back, int lag, bool last) {
-            if (OgeWatchOs._Far(back - lag)) return 1;
-            if (OgeWatchOs._Skip(skipping, back)) return 2;
-            if (back == 0) return 4;
-            return (near ? OgeWatchOs._GoNear(rolling, back, last) : OgeWatchOs._Go(rolling, back, last)) ? 0 : 8;
+        public static int _RankOf(int mark) {
+            return mark >> 16;
         }
-        public static int _Caught(int back) {
-            return back == 0 ? 4 : 0;
+        public static int _GiftsOf(int mark) {
+            return mark >> 3 & 7;
         }
-        public static bool _Rushing(int back, bool running) {
-            return running && OgeWatchOs._Skip(true, back);
+        public static int _Push(int bits, bool gift) {
+            return (bits & 127) + (gift ? 128 : 0);
         }
-        public static bool _More(int done, int steps, bool running, int back) {
-            return done < steps && (!running || back > 0);
+        public static int _Held(int push) {
+            return push & 107;
         }
-        public static bool _Far(int back) {
-            return back > 360;
+        public static int _Join(int was, int push) {
+            return was & 148 | push;
         }
-        public static int _StateScan() {
-            return 500;
+        public static bool _InTail(int at, int now) {
+            return now - at < OgeWatchOs._Tail();
         }
-        public static float _StateGap(bool again) {
-            return again ? ((float)(0.17d)) : ((float)(0.15d));
+        public static int _Size(int n) {
+            return 3 + (n + 1 >> 1);
         }
-        public static bool _StateLost(float age) {
-            return age > 3.0d;
+        public static void _Put(int[] v, int i, int now, int at, int push) {
+            int k = 3 + (i >> 1);
+            v[k] = v[k] | (now - at + 1 << 8 | push) << (i & 1) * 14;
         }
-        public static float _ScoreShare(float left, float dt, bool over) {
-            return over || left < 1.0d || dt >= 0.1d ? 1.0f : ((float)(dt * 10.0d));
+        public static int _PushOf(int[] v, int i) {
+            return v[3 + (i >> 1)] >> (i & 1) * 14 & 255;
         }
-        public static bool _Over(bool ended, bool skipping, bool stopped) {
-            return ended || skipping || stopped;
+        public static int _AtOf(int[] v, int i) {
+            int ago = v[3 + (i >> 1)] >> (i & 1) * 14 + 8 & 63;
+            return ago == 0 ? 0 : v[2] + 1 - ago;
         }
-        public static int _Mark(bool stopped, bool run, bool ended, bool whole) {
-            return (stopped ? 1 : 0) + (run ? 2 : 0) + (ended ? 4 : 0) + (whole ? 8 : 0);
+        public static bool _Due(float since, bool owe) {
+            return since > (owe ? OgeWatchOs._Gap() : 2.0d);
         }
-        public static int _Turn(bool held, bool stopped) {
-            return held == stopped ? 0 : held ? 1 : 2;
+        public static bool _Owes(bool owe, bool stopped, bool said, bool keys) {
+            return owe || stopped != said || keys;
+        }
+        public static bool _Tells(int last, int now, int told) {
+            return last > 0 && now > told && OgeWatchOs._InTail(last, now);
         }
         public static bool _Cheers(bool told, bool running, bool stopped) {
             return told && running && !stopped;
         }
-        public static bool _Rush(int back, bool running, float spent) {
-            return OgeWatchOs._Rushing(back, running) && spent < OgeWatchOs._SkipMs() * 0.001d;
+        public static bool _Old(bool same, int tick, int heard, bool done, bool over) {
+            return same && (tick < heard || done && !over);
+        }
+        public static int _From(int tick, bool ended) {
+            int at = ended ? tick : tick - OgeWatchOs._Behind() - OgeWatchOs._Warm();
+            return at > 0 ? at : 0;
+        }
+        public static int _Warm() {
+            return 90;
+        }
+        public static float _Lag(int heard, float silent, int now) {
+            return ((float)(heard + silent * 60.0d - OgeWatchOs._Behind() - now));
+        }
+        public static bool _Waits(int now, float lag) {
+            return now == 0 && lag < 0.0d;
+        }
+        public static float _Rate(float lag) {
+            float v = ((float)(lag / 90.0d));
+            return ((float)(1.0d + (v < -0.2d ? -0.2d : v > 0.2d ? 0.2d : v)));
+        }
+        public static int _Jump(float lag) {
+            return lag > 300.0d ? ((int)(lag)) : 0;
+        }
+        public static bool _Ends(int end, int now) {
+            return end >= 0 && now >= end;
+        }
+        public static float _SkipMs() {
+            return 4.0f;
+        }
+        public static bool _Rush(int left, float spent) {
+            return left > 0 && spent < OgeWatchOs._SkipMs() * 0.001d;
+        }
+        public static int _Turn(bool held, bool stopped) {
+            return held == stopped ? 0 : held ? 1 : 2;
+        }
+        public static int _Wait(int mode, bool heard) {
+            return mode == 3 && !heard ? 2 : mode;
+        }
+        public static float _ScoreShare(float left, float dt, bool over) {
+            return over || left < 1.0d || dt >= 0.1d ? 1.0f : ((float)(dt * 10.0d));
+        }
+        public static bool _Over(bool ended, int warm, bool stopped) {
+            return ended || warm > 0 || stopped;
         }
         public static bool _ShareAll(float share) {
             return share >= 1.0d;
@@ -82,41 +128,13 @@ namespace com.osakishokai.osakigameengine.us
         public static double _ScoreSeen(double shown) {
             return System.Math.Floor(shown);
         }
-        public static float _CoreGap() {
-            return 3.0f;
+        public static void _FaceFrom(double[] face, double real) {
+            face[0] = real;
         }
-        public static float _CoreSoon(bool body) {
-            return body ? 1.0f : ((float)(0.2d));
-        }
-        public static float _AskGap() {
-            return 1.5f;
-        }
-        public static float _BodyGap() {
-            return ((float)(0.8d));
-        }
-        public static float _AgainGap() {
-            return ((float)(0.15d));
-        }
-        public static float _ClogGap() {
-            return 0.25f;
-        }
-        public static int _Chunk() {
-            return 160;
-        }
-        public static int _Parts(int size) {
-            return ((int)((size + 159) / 160));
-        }
-        public static int _All(int size) {
-            return (1 << OgeWatchOs._Parts(size)) - 1;
-        }
-        public static bool _Fits(int part, int size, int count) {
-            return size > 0 && size <= 2004 && part >= 0 && part < OgeWatchOs._Parts(size) && count == (part + 1 < OgeWatchOs._Parts(size) ? 160 : size - part * 160);
-        }
-        public static int _Flag(int id) {
-            return id << 4;
-        }
-        public static int _FlagId(int flag) {
-            return (flag >> 4) & 268435455;
+        public static double _FaceNext(double[] face, double real, double now, bool over) {
+            face[0] = OgeWatchOs._ScoreGlide(real, face[0], ((float)(now - face[1])), over);
+            face[1] = now;
+            return OgeWatchOs._ScoreSeen(face[0]);
         }
     }
 }

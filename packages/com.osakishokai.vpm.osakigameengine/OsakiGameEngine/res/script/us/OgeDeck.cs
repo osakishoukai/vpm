@@ -608,12 +608,6 @@ namespace com.osakishokai.osakigameengine.us
             tracing=true;traceLast=_TraceNow();OgeTrace._Open(trace,traceLast);traceRun=seed.ToString();
             OsakiGameEngineLogger.Trace("B "+traceRun+" "+what+" "+seed+" "+help+" "+OgeExit.RumbleName(opts.device).Replace(" ","")+" "+opts.device,start);
         }
-
-        public void _TraceBody(int id,int[] pack,int chunk)
-        {
-            if(!tracing)return;
-            for(int i=0;i<pack.Length;i+=chunk)OsakiGameEngineLogger.Trace("F "+traceRun+" "+i+" "+pack.Length+" "+id,pack,i,Mathf.Min(chunk,pack.Length-i),0,0);
-        }
         // 1 コマ回す直前に、規則へ渡す押し(24 ビット。25 ビット目は応援)
         public void _TraceBits(int bits)
         {
