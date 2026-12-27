@@ -67,7 +67,7 @@ namespace com.osakishokai.osakigameengine.us
                 Mathf.Clamp(desktopAim.y+dPitch*30f,-540f,540f));
         }
         protected override bool Phone(){return game!=null&&mine&&opts.device==2;}
-        protected override bool PhoneGame(){return Phone()&&sitting&&OgePlay._Game(mode);}
+        protected override bool PhoneGame(){return Phone()&&_Sits()&&OgePlay._Game(mode);}
         protected override void BoardDevice(int inputCode){if(opts!=null)opts._Method(inputCode);}
         protected override void BoardPoint(){}
         protected override void BoardCover(){if(Utilities.IsValid(audioHub))audioHub._ChooseView();}
@@ -156,7 +156,7 @@ namespace com.osakishokai.osakigameengine.us
         private bool PanelVisible()
         {
             return game!=null&&game.os!=null&&OgeMenu._Show(game.os)
-                &&OgePlay._PanelOn(OgeExit.IsLocalVr()||PhoneTouch(),mine,sitting,leaving||capture||probeOpen,opts.device==1);
+                &&OgePlay._PanelOn(OgeExit.IsLocalVr()||PhoneTouch(),mine,_Sits(),leaving||capture||probeOpen,opts.device==1);
         }
         // スマホ(VR でない Android/iOS)は、座る前も画面の札を指で直に押す。座った後は PhonePad の札。
         private static bool PhoneTouch(){return OgeExit.IsMobilePlatform()&&!OgeExit.IsLocalVr();}
@@ -523,7 +523,7 @@ namespace com.osakishokai.osakigameengine.us
             float now=Time.unscaledTime;
             int ms=OgePlay._RumbleGap(now-rumbleAt);rumbleAt=now;
             rumbleSide=OgePlay._RumbleSide(rumble,kind,side,rumbleSide);
-            bool ok=OgePlay._RumbleOk(mine,OgePlay._Title(mode),OgePlay._Paused(mode),!sitting||leaving||capture);
+            bool ok=OgePlay._RumbleOk(mine,OgePlay._Title(mode),OgePlay._Paused(mode),!_Sits()||leaving||capture);
             int on=OgePlay._RumbleStep(rumble,kind,ms,ok),before=rumbleCalls;
             if(on>0)rumbleCalls+=_Shake(rumbleSide,on,OgePlay._RumbleForce(rumble[0],rumble[2]-1),OgePlay._RumbleFine(rumble[0]));
             if(tracing&&kind>0)OgeTrace._Heard(trace,OgeTrace._Tag(trace,1,kind),!ok?12:on<=0||rumble[2]!=1?13:rumbleCalls==before?11:0,0);
@@ -678,7 +678,7 @@ namespace com.osakishokai.osakigameengine.us
         public void _ReturnTitle(){if(mine&&game!=null)game._Card(8);}
         public void _Home()
         {
-            if(game==null||!OgePlay._HomeOk(mine,sitting,capture||leaving))return;
+            if(game==null||!OgePlay._HomeOk(mine,_Sits(),capture||leaving))return;
             PickKey("Home");
             // 何を、どの順でするかは OS が言う
             for(int i=0;OgePlay._HomeJob(i)!=0;i++){

@@ -114,7 +114,7 @@ namespace com.osakishokai.osakigameengine.us
         // watch/logs は呼び手(options)が自 behaviour 内で用意する。ここから options へ外部呼び出しで取りに行かない。
         // 戻り値は着席した持ち主か。観戦の面の並べ直し(_SyncSurfaces)は呼び手が自前でやる。
         public bool _MenuScene(int scene,float elapsed,bool join,bool book,bool cursor,bool beam,bool credits,int watch,bool logs){
-            bool seatedOwner=own&&deck!=null&&deck.mine&&deck.sitting;
+            bool seatedOwner=own&&deck!=null&&deck._Sits();
             if(placed)return seatedOwner; // 1 コマの口が、もう並べ終えている
             OgeMenu._Own(os,MenuOwn()); // 題で回した値の番号も毎回渡す(Web の scene と同じ)
             bool ready=OgeMenu._Rested(os);

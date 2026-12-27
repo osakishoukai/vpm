@@ -58,7 +58,7 @@ namespace com.osakishokai.osakigameengine.us
             usesLens=false;
             Cover(false);
             if(display!=null)display.gameObject.SetActive(false);
-            if(lens!=null){lens.enabled=false;lens.gameObject.SetActive(false);}
+            _FilmOff(film,lens);
             if(touchSurface!=null){_StickOff();_PadDrop();_PointCancel();touchSurface=null;}
             var plane=transform.parent.Find("PhonePad");
             if(plane!=null){
@@ -66,14 +66,32 @@ namespace com.osakishokai.osakigameengine.us
                 if(group!=null){group.alpha=1;group.blocksRaycasts=true;}
             }
         }
-        protected void EnsureFilm(UnityEngine.UI.RawImage picture,int rw,int rh){
+        // 画面を写す絵は、全画面の板も、撮影中の幕(AvrcLoading)も、ここだけが作る。大きさも端末ごとの違いも、ここだけが決める。
+        // shown = 画面の上に出る高さ(画素)。0 なら、その人の画面に 16:9 で収まるいっぱい。VR は窓と目の画素数が違うので決まった大きさ。
+        // 大きさが変わった時だけ作り直し、古い方の中身は捨てる。
+        // 点けるのもここ: VRChat は、ワールドを開いた時に写し先の無いカメラを切るので、つなぐだけでは写らない
+        public static RenderTexture _FilmOn(RenderTexture film,Camera cam,float shown){
+            bool mobile=OgeExit.IsMobilePlatform();
+            if(shown<=0f){
+                var eye=VRCCameraSettings.ScreenCamera;
+                shown=mobile?900f:OgeExit.IsLocalVr()||eye==null?1440f:Mathf.Min(eye.PixelHeight,eye.PixelWidth/cam.aspect);
+            }
+            int rh=Mathf.Clamp(Mathf.RoundToInt(shown),(int)OgeBus.GameHeight,mobile?1080:2160); // ゲームの絵の大きさより粗くしない
+            rh=(rh/2)*2;
+            int rw=Mathf.RoundToInt(rh*cam.aspect);
             if(film==null||film.width!=rw||film.height!=rh){
                 if(film!=null)film.Release();
                 film=new RenderTexture(rw,rh,24,RenderTextureFormat.ARGB32);
                 film.filterMode=FilterMode.Point;film.wrapMode=TextureWrapMode.Clamp;
             }
-            picture.texture=film;
-            lens.targetTexture=film;
+            cam.targetTexture=film;
+            cam.gameObject.SetActive(true);cam.enabled=true;
+            return film;
+        }
+        // 写しを終える。カメラを消し、絵の中身だけを捨てる(入れ物は次に使い回すので、何度開いても溜まらない)
+        public static void _FilmOff(RenderTexture film,Camera cam){
+            if(cam!=null){cam.enabled=false;cam.gameObject.SetActive(false);}
+            if(film!=null)film.Release();
         }
         public Transform _Present(int kind,bool mobile,bool seated,bool manual,Texture source){
             if(!_Flat(kind,mobile,seated,manual)){_HideView();return null;}
@@ -97,16 +115,14 @@ namespace com.osakishokai.osakigameengine.us
             boardLive=live;fitW=-1f; // 絵とキーの置き場所は FitWindow が決め直す
             if(usesLens){
                 float unit=Mathf.Max(.01f,root.lossyScale.y);
-                int rw=kind==0?1920:1536,rh=kind==0?1080:864;
-                EnsureFilm(picture,rw,rh);
                 lens.aspect=picture.rectTransform.sizeDelta.x/picture.rectTransform.sizeDelta.y;
+                film=_FilmOn(film,lens,0f);picture.texture=film;
                 lens.orthographicSize=picture.rectTransform.sizeDelta.y*.5f*root.Find("PhonePad").localScale.y*unit;
                 lens.nearClipPlane=.003f*unit;lens.farClipPlane=.211f*unit;
                 // 写すのは画面と UI だけ。持てる物の層(13)を入れると、横の観戦タブレット(画面と同じ 8 回描き)が絵の外で描かれる
                 lens.cullingMask=1|(1<<5);
-                lens.gameObject.SetActive(true);lens.enabled=true;
             }else{
-                lens.enabled=false;lens.gameObject.SetActive(false);picture.texture=source;
+                _FilmOff(film,lens);picture.texture=source;
             }
             if(boardKeys){
                 touchSurface=keys;
@@ -141,11 +157,8 @@ namespace com.osakishokai.osakigameengine.us
             if(usesLens&&lens!=null&&lens.enabled){
                 var gameRect=window.Find("Game").GetComponent<RectTransform>();
                 float gs=gameRect.localScale.y;
-                int maxW=boardKeys?1920:3840,maxH=boardKeys?1080:2160;
-                int rh=Mathf.Clamp(Mathf.RoundToInt(gameRect.sizeDelta.y*ratio*gs),(int)OgeBus.GameHeight,maxH); // 写す絵は、ゲームの絵の大きさより粗くしない
-                rh=Mathf.Max((int)OgeBus.GameHeight,(rh/2)*2);
-                int rw=Mathf.Clamp(Mathf.RoundToInt(rh*(gameRect.sizeDelta.x/gameRect.sizeDelta.y)),(int)OgeBus.GameWidth,maxW);
-                EnsureFilm(gameRect.GetComponent<UnityEngine.UI.RawImage>(),rw,rh);
+                film=_FilmOn(film,lens,gameRect.sizeDelta.y*ratio*gs);
+                gameRect.GetComponent<UnityEngine.UI.RawImage>().texture=film;
             }
         }
     }

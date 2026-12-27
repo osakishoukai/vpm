@@ -114,7 +114,10 @@ namespace com.osakishokai.osakigameengine.us
         }
         public BoxCollider cushion;
         protected bool changing;
+        // 椅子に体が着いているか。体と椅子を動かす所・押しを受ける所だけが見る(座り直しの間は体が椅子に無いので偽)
         [System.NonSerialized] public bool sitting;
+        // 本人が座っているか。座り直し(椅子の都合で 2 コマ〜1 秒離れる)は降りたのではないので、その間も真。画面と記録はこちらを見る
+        public bool _Sits(){return mine&&(sitting||reseat);}
         protected bool leaving;
         protected bool recapturing;
         // 誰に写真を渡せていないか・撮り直しの予約は OgeTake。離席しても未受取の人は残す
@@ -421,7 +424,7 @@ namespace com.osakishokai.osakigameengine.us
         public override void OnPlayerJoined(VRCPlayerApi p){
             if(!Utilities.IsValid(p)||p.isLocal)return;
             if(Networking.IsOwner(gameObject))SendCustomEventDelayedSeconds(nameof(_ShareHolder),2.5f);
-            int todo=OgeTake._Joined(take,p.playerId,game!=null,mine,sitting,capture,AtTitle(),InVr());
+            int todo=OgeTake._Joined(take,p.playerId,game!=null,mine,_Sits(),capture,AtTitle(),InVr());
             if((todo&1)!=0)SendCustomEventDelayedSeconds(nameof(_ResyncLateJoin),2.5f);
             if((todo&2)!=0)SendCustomEventDelayedSeconds(nameof(_TryRecapture),3.0f);
         }
@@ -783,7 +786,7 @@ namespace com.osakishokai.osakigameengine.us
         // 題へ戻った。まだ写真を受け取っていない人か、着替えの予約が在れば、後で撮り直す
         protected void RetakeLater()
         {
-            if(OgeTake._AtTitle(take,mine&&sitting&&!capture&&!recapturing&&game!=null,InVr()))
+            if(OgeTake._AtTitle(take,_Sits()&&!capture&&!recapturing&&game!=null,InVr()))
                 SendCustomEventDelayedSeconds(nameof(_TryRecapture),1.0f);
         }
     }

@@ -17,6 +17,7 @@ namespace com.osakishokai.osakigameengine.us
         private Material veil;
         private float alpha;
         private bool showing;
+        private RenderTexture film;
 
         public void _Open(Renderer screen)
         {
@@ -31,10 +32,13 @@ namespace com.osakishokai.osakigameengine.us
             panelCamera.nearClipPlane = 0.1f * scale;
             panelCamera.farClipPlane = 2f * scale;
             panelCamera.aspect = 16f / 9f;
+            // カメラを全画面の板(OgeLens)と分ける訳: あちらは VR と近くで遊ぶスマホでは消され、台の前の釦の板も写る
+            film = OgeBoardWindow._FilmOn(film, panelCamera, 0f);
+            film.filterMode = FilterMode.Bilinear; // VR は目の画素と揃わない
+            veil.SetTexture("_MainTex", film);
             face.GetComponent<MeshFilter>().sharedMesh = screen.GetComponent<MeshFilter>().sharedMesh;
             face.sharedMaterials = screen.sharedMaterials; // submesh ごとの材質の並びごと
             face.enabled = true;
-            panelCamera.gameObject.SetActive(true);
             cover.enabled = true;
             Place();
         }
@@ -50,7 +54,7 @@ namespace com.osakishokai.osakigameengine.us
             showing = false;
             alpha = 0f;
             if (cover != null) cover.enabled = false;
-            if (panelCamera != null) panelCamera.gameObject.SetActive(false);
+            OgeBoardWindow._FilmOff(film, panelCamera);
         }
 
         private void OnDisable()
@@ -58,7 +62,7 @@ namespace com.osakishokai.osakigameengine.us
             showing = false;
             alpha = 0f;
             if (cover != null) cover.enabled = false;
-            if (panelCamera != null) panelCamera.gameObject.SetActive(false);
+            OgeBoardWindow._FilmOff(film, panelCamera);
         }
 
         private void Place()

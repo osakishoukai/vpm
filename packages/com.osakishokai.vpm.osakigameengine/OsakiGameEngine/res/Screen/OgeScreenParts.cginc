@@ -4173,7 +4173,7 @@ Quad ogeTitleWord(int n_j){
     return r_;
 }
 Quad ogeTitleLogo(){
-    return ogeLogo(float(OGE_LOGO_X),float(OGE_LOGO_Y),(63.2*(0.86+(0.14*state(ROW_OS_LOGO).x))),rgba(OGE_LOGO_INK,1.));
+    return ogeLogo(float(OGE_LOGO_X),float(OGE_LOGO_Y),63.2,rgba(OGE_LOGO_INK,1.));
 }
 Quad ogeForgetPart(int n_j){
     Quad r_=off();
