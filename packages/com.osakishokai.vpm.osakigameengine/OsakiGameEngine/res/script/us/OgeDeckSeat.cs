@@ -276,9 +276,11 @@ namespace com.osakishokai.osakigameengine.us
             }
             bodySeen=OgeClaim._BodySeen(bodySeen,seen);
         }
+        // 人の目に映る画面。端末では小さい板、PC では画面そのもの
+        public Renderer _Seen(){return thin!=null?thin:bus.screen;}
         private bool InSight(Vector3 eye,Vector3 way,Vector3 at)
         {
-            return OgeClaim._BodySight(bus.screen.isVisible,Vector3.Distance(at,eye),Vector3.Dot(way,(at-eye).normalized));
+            return OgeClaim._BodySight(_Seen().isVisible,Vector3.Distance(at,eye),Vector3.Dot(way,(at-eye).normalized));
         }
         // この端末で見えている遊ぶ人の体が、天板に居るか。4 秒ごと。本人は測り直しへ、見る端末は本人へ座り直しを頼む
         // (席に着いた知らせが届いても、体が席の動きに従わない事が在る。ほかの人の体は、本人が座り直す以外に動かせない)

@@ -104,6 +104,9 @@
 #ifndef OGE_P_2032
 #define OGE_P_2032 (piece==-2032)
 #endif
+#ifndef OGE_P_2037
+#define OGE_P_2037 (piece==-2037)
+#endif
 #ifndef OGE_P_2009
 #define OGE_P_2009 (piece==-2009)
 #endif
@@ -122,11 +125,20 @@
 #ifndef OGE_P_2043
 #define OGE_P_2043 (piece==-2043)
 #endif
+#ifndef OGE_P_2044
+#define OGE_P_2044 (piece==-2044)
+#endif
+#ifndef OGE_P_2045
+#define OGE_P_2045 (piece==-2045)
+#endif
 #ifndef OGE_P_16
 #define OGE_P_16 (piece==-16)
 #endif
 #ifdef OGE_K_RESULT
-#if ORS_ART==1
+#ifndef ORS_HUDA
+#define ORS_HUDA 0
+#endif
+#if ORS_ART==1||ORS_HUDA==1
 Quad ogeResultArt(int j,float4 at,float t);
 #endif
 #if ORS_LIST==1
@@ -287,7 +299,8 @@ Quad ogeResHero(int n_j,int n_rank,float n_x,float n_foot,float n_high,float n_s
             n_lean=(0.-(0.34*ogeResEase((ogeResArc(((ogeResTurn(n_s,2.8)-0.12)/0.46))*1.5))));
         }
         if((n_kind==8)){
-            n_lean=((0.04*sin((n_s*1.1)))-0.14);
+            n_lean=(((0.03*sin((n_s*1.1)))-0.1)-(0.26*ogeResEase((n_s/0.9))));
+            n_sy=(1.-(0.05*ogeResEase((n_s/0.9))));
         }
         if((n_kind==9)){
             n_lean=(((0.03*sin((n_s*1.3)))-0.05)+((0.08*sin((n_s*12.)))*exp((0.-(n_s*1.4)))));
@@ -440,7 +453,7 @@ Quad ogeResCard(int n_j0){
 #if (ORS_HERO==1)
     {
         if(((n_part==2)&&(n_t>=0.18))){
-            n_q=ogeFaded(ogeResHero(n_j,n_rank,736.,466.,166.,(n_t-0.52)),ogeResEase(((n_t-0.18)/0.34)));
+            n_q=ogeFaded(ogeResHero(n_j,n_rank,float(((ORS_HUDA==1)?862:736)),466.,166.,(n_t-0.52)),ogeResEase(((n_t-0.18)/0.34)));
         }
     }
 #endif
@@ -449,6 +462,16 @@ Quad ogeResCard(int n_j0){
     {
         if(((n_part==2)&&OGE_RESULT_STAY)){
             n_q=off();
+        }
+    }
+#endif
+#if (ORS_HUDA==1)
+    {
+        if(((n_part==2)&&(n_j>=2))){
+            n_q=off();
+        }
+        if((((n_part==2)&&(n_j>=2))&&(n_t>=0.52))){
+            n_q=ogeFaded(ogeResultArt((n_j-2),float4(658.,368.,236.,196.),(n_t-0.52)),ogeResEase(((n_t-0.52)/0.34)));
         }
     }
 #endif
@@ -747,7 +770,7 @@ Quad ogeGuidePart(int j){
     float gap=cap.w>0.?14.:OGE_NIL;
     float x0=320.-(cap.z+gap+cap.w)*.5+cap.z*.5,x1=320.+(cap.z+gap+cap.w)*.5-cap.w*.5;
     if(k<2){
-        if(dev>0){if(k==1)return off();q=box(-92,float2(320.,cy),float2(66.,66.),0.,float4(1.,1.,1.,1.));q.tag.z=dev==1?pic.y:dev==2?pic.x:pic.z;return q;}
+        if(dev>0||cap.x<.5){if(k==1)return off();q=box(-92,float2(320.,cy),float2(66.,66.),0.,float4(1.,1.,1.,1.));q.tag.z=dev==1?pic.y:dev==2?pic.x:pic.z;return q;}
         if(k==1&&cap.w<=0.)return off();
         return box(-91,float2(k==0?x0:x1,cy),float2(k==0?cap.z:cap.w,50.),0.,float4(1.,1.,1.,1.));
     }
@@ -970,6 +993,9 @@ float4 ogeGuideShade(int piece,float2 uv,float4 tag,float2 size){
 #ifdef OGE_K_GPIC_pad15
     if(ic<32.5){o=length(u)-9.7;v=float2(abs(u.x),abs(u.y));o=min(o,ogeGuideCap(v,float2(19.,5.),float2(23.,0.),1.7));v=float2(abs(u.x),abs(u.y));o=min(o,ogeGuideCap(v,float2(5.,20.),float2(0.,24.),1.7));}else
 #endif
+#ifdef OGE_K_GPIC_note
+    if(ic<33.5){o=min(ogeGuideCap(v,float2(0.,-14.),float2(0.,3.),4.2),length(v-float2(0.,14.))-4.6);}else
+#endif
     {}
     float3 c=lerp(OGE_MAIN,float3(1.,1.,1.),max(1.-smoothstep(-.6,.6,o),smoothstep(27.5,28.5,d)));
     c=lerp(c,rgba(OGE_C_ffdf77,1.).rgb,max(1.-smoothstep(-.6,.6,h),hold*smoothstep(26.5,27.5,d)*step(-2.2,atan2G(u.x,-u.y))));
@@ -1112,6 +1138,9 @@ float4 shade(float2 uv,float2 pos,float4 tag,float4 tint,float4 rect0,float2 siz
 #if defined(OGE_USE_KIT_NOTCH)
     if(OGE_P_2032)return notchShade(piece,uv,pos,tag,tint,size);
 #endif
+#if defined(OGE_USE_KIT_HOLE)
+    if(OGE_P_2037)return holeShade(piece,uv,pos,tag,tint,size);
+#endif
 #if defined(OGE_USE_KIT_BLUR)
     if(OGE_P_2009)return blurShade(piece,uv,pos,tag,tint,size);
 #endif
@@ -1129,6 +1158,12 @@ float4 shade(float2 uv,float2 pos,float4 tag,float4 tint,float4 rect0,float2 siz
 #endif
 #if defined(OGE_USE_KIT_NAMI)
     if(OGE_P_2043)return namiShade(piece,uv,pos,tag,tint,size);
+#endif
+#if defined(OGE_USE_KIT_MOYOU)
+    if(OGE_P_2044)return moyouShade(piece,uv,pos,tag,tint,size);
+#endif
+#if defined(OGE_USE_KIT_ROAD)
+    if(OGE_P_2045)return roadShade(piece,uv,pos,tag,tint,size);
 #endif
 #if defined(OGE_USE_DANMAKU)
     if(OGE_P_70_79)return ogeDanmakuShade(piece,uv,tag,tint,size);
@@ -1192,6 +1227,9 @@ float4 shade(float2 uv,float2 pos,float4 tag,float4 tint,float4 rect0,float2 siz
 #if defined(OGE_OSKIT_NOTCH) && !defined(OGE_USE_KIT_NOTCH)
     if(OGE_P_2032)return notchShade(piece,uv,pos,tag,tint,size);
 #endif
+#if defined(OGE_OSKIT_HOLE) && !defined(OGE_USE_KIT_HOLE)
+    if(OGE_P_2037)return holeShade(piece,uv,pos,tag,tint,size);
+#endif
 #if defined(OGE_OSKIT_BLUR) && !defined(OGE_USE_KIT_BLUR)
     if(OGE_P_2009)return blurShade(piece,uv,pos,tag,tint,size);
 #endif
@@ -1209,6 +1247,12 @@ float4 shade(float2 uv,float2 pos,float4 tag,float4 tint,float4 rect0,float2 siz
 #endif
 #if defined(OGE_OSKIT_NAMI) && !defined(OGE_USE_KIT_NAMI)
     if(OGE_P_2043)return namiShade(piece,uv,pos,tag,tint,size);
+#endif
+#if defined(OGE_OSKIT_MOYOU) && !defined(OGE_USE_KIT_MOYOU)
+    if(OGE_P_2044)return moyouShade(piece,uv,pos,tag,tint,size);
+#endif
+#if defined(OGE_OSKIT_ROAD) && !defined(OGE_USE_KIT_ROAD)
+    if(OGE_P_2045)return roadShade(piece,uv,pos,tag,tint,size);
 #endif
 #endif
     if(piece>=0){float2 dot0=clamp(floor(uv*rect0.zw+.001),float2(0.,0.),rect0.zw-1.);

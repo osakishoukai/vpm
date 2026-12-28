@@ -269,7 +269,7 @@ namespace com.osakishokai.osakigameengine.us
         [System.NonSerialized] public bool wantsSong,audible;
         [System.NonSerialized] public Transform watchPanel;
         private OgeDeck[] decks=new OgeDeck[0];
-        // 音: 全OGEでBGM2+効果音8。
+        // 音: 全OGEでBGM2+効果音8(5 にしたら音が足りず、昨夜の 8 に戻した)。
         // どの台を鳴らすか・混ぜ率(soundTarget)・効果音の枠(effectBudget)は OgeHallが距離だけで決め、hub が配る。
         // 下の配列は hub が台の番号で引く物。台は途中で増えるので HallRoom で長さをそろえ、毎回詰め直す
         private float[] hallDist=new float[0],hallGain,hallGoal,hallWeight;
@@ -287,6 +287,7 @@ namespace com.osakishokai.osakigameengine.us
         [System.NonSerialized] public float[] loud=new float[OgeLevel._Size()];
         // 観る側の重さ(決まり「観る側の重さ」): hub が全台の段を決め、1フレームの観戦予算を配る。
         [System.NonSerialized] public int viewTier=2;
+        private float viewFar; // 見る人の頭から画面まで
         private float viewWeight;
         private bool viewSeen;
         private int viewFrame=-1,viewClaims;
@@ -425,6 +426,7 @@ namespace com.osakishokai.osakigameengine.us
                     if(td>0.001f)tdot=Vector3.Dot(forward,tablet/td);
                 }
                 d.viewSeen=OgeViewOs._Look(covered,dist,dot,td,tdot);
+                d.viewFar=dist;
                 d.viewWeight=OgeViewOs._LookWeight(covered,dist,dot,td,tdot);
             }
             HallRoom();
@@ -442,11 +444,13 @@ namespace com.osakishokai.osakigameengine.us
                     d.viewTier=tier;
                     // 本人の台と一番見ている台の画面は、筐体より先に描く。画面のすぐ裏は筐体の面で、後から描くと
                     // 画面に隠れる所まで筐体の材質を塗っていた(画面と同じ広さ)。隠れがちなほかの台・タブレットは後のまま。
-                    d.bus.screen.sortingOrder=OgeViewOs._Front(tier)?-1:0;
+                    d._Seen().sortingOrder=OgeViewOs._Front(tier)?-1:0;
                     if(Utilities.IsValid(d.game))d.game._ViewTier(tier);
                 }
+                d.thinTurn=i; // 台ごとにずらし、何台も在る時に同じコマへ集めない
+                d.thinEvery=OgeViewOs._ThinEvery(d.mine,tier,d._Vacant(),d.viewFar);
                 // 前の雛形で組んだゲームは、段 0 で自分の画面を消す。同じコマのうちに戻す
-                if(!d.bus.screen.enabled)d.bus.screen.enabled=true;
+                if(!d._Seen().enabled)d._Seen().enabled=true;
             }
         }
         // 観戦の1フレーム予算(PC見込みms)。通常は合計1.0ms、盛り上がる瞬間・結果は2.0msまで。
@@ -533,6 +537,7 @@ namespace com.osakishokai.osakigameengine.us
         public void _SongPause(){OgeLevel._Halt(loud);wantsSong=false;music.Pause();_TraceMark("中断");}
         public void _SongStop(){OgeLevel._Halt(loud);wantsSong=false;music.Stop();}
         [HideInInspector] public GameObject returnTitle;
+        private void OnDestroy(){ThinOff();}
         private void OnDisable(){
             if(mine&&Utilities.IsValid(Networking.LocalPlayer))_LeaveSeat();
             if(eyeChanged||covers||seatMarked)GiveBack(true);
@@ -667,8 +672,11 @@ namespace com.osakishokai.osakigameengine.us
                 rec._Own();
                 InitVoices();game._Attach(this);
                 InteractionText=game._Name();
+                if(OgeExit.IsMobilePlatform())_Thin();
             }
         }
+        public void _Thin(){ThinOn(bus.screen);}
+        public override void PostLateUpdate(){ThinTick(bus.screen);}
         public void _ReturnTitle(){if(mine&&game!=null)game._Card(8);}
         public void _Home()
         {

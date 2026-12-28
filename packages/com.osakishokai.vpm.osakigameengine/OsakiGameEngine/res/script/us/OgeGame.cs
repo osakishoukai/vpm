@@ -69,7 +69,7 @@ namespace com.osakishokai.osakigameengine.us
         public virtual double _TraceScore(){return 0;}
         // OS の入力と出力。ゲームは中身だけを差し込む。
         [System.NonSerialized] public int[] os=new int[34]; // 32 = OS の時計(ms), 33 = 音の合図
-        [System.NonSerialized] public float logoAlpha;
+        [System.NonSerialized] public float logoAlpha=1f; // 題の字の出方(0 → 1)。動かすのは席の本人だけ。見ている人と空席は、出きった形
         protected virtual void MenuBegin(int level){}
         protected virtual void MenuSignal(int id){}
         // 題に足した釦の印(宣言 titleButtons)。Port は return g._OwnMask(); と書く。押しは 1 コマの口がゲームへ届ける。
@@ -109,7 +109,7 @@ namespace com.osakishokai.osakigameengine.us
             card=-1;
             OgeMenu._Reset(os,logo,deck.bus.bgm,deck.bus.se,OgePlay._Delay());
             OgeMenu._Own(os,MenuOwn());
-            logoAlpha=0f;
+            logoAlpha=own?0f:1f;
         }
         // watch/logs は呼び手(options)が自 behaviour 内で用意する。ここから options へ外部呼び出しで取りに行かない。
         // 戻り値は着席した持ち主か。観戦の面の並べ直し(_SyncSurfaces)は呼び手が自前でやる。

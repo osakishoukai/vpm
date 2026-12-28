@@ -21,6 +21,15 @@ namespace com.osakishokai.osakigameengine.us
         public static int _Gone() {
             return 64;
         }
+        public static int _LateIn(int mark, int late) {
+            return (mark & 6) != 2 || late <= 0 ? mark : mark | (late > 32767 ? 32767 : late) << 16;
+        }
+        public static int _LateOf(int mark) {
+            return (mark & 4) != 0 ? 0 : mark >> 16;
+        }
+        public static int _Clock(int at, int late) {
+            return at > late ? at - late : at > 600 ? 1 : 0;
+        }
         public static bool _Is(int mark, int bit) {
             return (mark & bit) != 0;
         }

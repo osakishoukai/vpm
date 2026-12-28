@@ -109,7 +109,7 @@ namespace com.osakishokai.osakigameengine.us
             int scene=g._Mode();
             bool run=told&&!OgePlay._AtTitle(scene);
             saidStop=paused;
-            Say(OgeWatchOs._Mark(paused,run,OgePlay._Ended(scene),startHelp,Rank(),gifts));
+            Say(OgeWatchOs._LateIn(OgeWatchOs._Mark(paused,run,OgePlay._Ended(scene),startHelp,Rank(),gifts),koma-g.tick));
         }
         private int Rank()
         {
@@ -132,6 +132,7 @@ namespace com.osakishokai.osakigameengine.us
         // ---- 受ける(見る人) ----
         protected bool replaying,ended,held;
         private int seen; // 聞いたコマ
+        private int late; // 遊ぶ人の規則の時計が、コマより遅れている数(OgeWatchOs._LateIn)
         private float came;       // 聞いた時
         private double real;    // いま見せる正の得点。自分の端末の規則が数えた得点は、終わりまで画面に出さない
         private int[] tellAt=new int[16];
@@ -159,7 +160,7 @@ namespace com.osakishokai.osakigameengine.us
             }
             bool over=OgeWatchOs._Is(mark,4),same=replaying&&peer==who&&seenRound==v[1];
             if(OgeWatchOs._Old(same,v[2],seen,endAt>=0,over))return;
-            if(!same){real=score;BeginWatch(who,v[1],OgeWatchOs._HelpOf(mark),v[2],over);}
+            if(!same){real=score;late=OgeWatchOs._LateOf(mark);BeginWatch(who,v[1],OgeWatchOs._HelpOf(mark),v[2],over);}
             seen=v[2];came=Time.time;
             for(int i=0;i<v.Length-3;i++){
                 int at=OgeWatchOs._AtOf(v,i);
@@ -193,7 +194,11 @@ namespace com.osakishokai.osakigameengine.us
             BodyWear();
             g._Begin(seed,help);
             int at=OgeWatchOs._From(tick,over);
-            if(at>0){g.tick=at;koma=at;warm=OgeWatchOs._Warm();}
+            if(at>0){
+                int clock=OgeWatchOs._Clock(at,late);
+                warm=OgeWatchOs._Warm();
+                if(clock>0){g.tick=clock;koma=at;}else warm+=at;
+            }
             OgeWatchOs._FaceFrom(look,real);
             deck._SongStart();
             OgeKiroku._Look(kiroku,"観戦",seed,at,tick,(int)(Time.realtimeSinceStartup*1000f));

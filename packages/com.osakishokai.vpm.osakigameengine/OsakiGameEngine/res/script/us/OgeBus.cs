@@ -7,7 +7,7 @@ namespace com.osakishokai.osakigameengine.us
     public class OgeBus : UdonSharpBehaviour
     {
         public const float TitleSafe = 0.08f;
-        // 画面の四角の定義。
+        // 画面の四角の定義(OGE 1か所。Editor・ランタイムの全置き方がここを基準にする)。
         public const float ScreenCenterY = 1.315f;
         public const float ScreenW = 1.44f, ScreenH = 0.81f;
         public const float ScreenHalfW = 0.72f, ScreenHalfH = 0.405f;

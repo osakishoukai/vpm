@@ -67,31 +67,64 @@ namespace com.osakishokai.osakigameengine.us
             }
         }
         // 画面を写す絵は、全画面の板も、撮影中の幕(AvrcLoading)も、ここだけが作る。大きさも端末ごとの違いも、ここだけが決める。
-        // shown = 画面の上に出る高さ(画素)。0 なら、その人の画面に 16:9 で収まるいっぱい。VR は窓と目の画素数が違うので決まった大きさ。
+        // shown = 画面の上に出る高さ(画素)。負 = 端末の板(ThinOn)。0 なら、その人の画面に 16:9 で収まるいっぱい。VR は窓と目の画素数が違うので決まった大きさ。
         // 大きさが変わった時だけ作り直し、古い方の中身は捨てる。
         // 点けるのもここ: VRChat は、ワールドを開いた時に写し先の無いカメラを切るので、つなぐだけでは写らない
         public static RenderTexture _FilmOn(RenderTexture film,Camera cam,float shown){
-            bool mobile=OgeExit.IsMobilePlatform();
+            bool mobile=OgeExit.IsMobilePlatform(),small=shown<0f;
             if(shown<=0f){
                 var eye=VRCCameraSettings.ScreenCamera;
                 shown=mobile?900f:OgeExit.IsLocalVr()||eye==null?1440f:Mathf.Min(eye.PixelHeight,eye.PixelWidth/cam.aspect);
             }
             int rh=Mathf.Clamp(Mathf.RoundToInt(shown),(int)OgeBus.GameHeight,mobile?1080:2160); // ゲームの絵の大きさより粗くしない
-            rh=(rh/2)*2;
+            rh=small?ThinH:(rh/2)*2;
             int rw=Mathf.RoundToInt(rh*cam.aspect);
             if(film==null||film.width!=rw||film.height!=rh){
                 if(film!=null)film.Release();
                 film=new RenderTexture(rw,rh,24,RenderTextureFormat.ARGB32);
-                film.filterMode=FilterMode.Point;film.wrapMode=TextureWrapMode.Clamp;
+                film.useMipMap=small; // 端末の板は、遠くから見た時に細い線がちらつかないように
+                film.filterMode=small?FilterMode.Trilinear:FilterMode.Point;film.wrapMode=TextureWrapMode.Clamp;
             }
             cam.targetTexture=film;
-            cam.gameObject.SetActive(true);cam.enabled=true;
+            cam.gameObject.SetActive(true);cam.enabled=!small; // 端末の板は、要るコマにだけ手で写す
             return film;
         }
         // 写しを終える。カメラを消し、絵の中身だけを捨てる(入れ物は次に使い回すので、何度開いても溜まらない)
         public static void _FilmOff(RenderTexture film,Camera cam){
             if(cam!=null){cam.enabled=false;cam.gameObject.SetActive(false);}
             if(film!=null)film.Release();
+        }
+        // 端末(スマホ・Quest・Pico)の画面。札の重ね塗りは重いので、両目の画素でじかに描かず、台ごとに 1 枚の小さい板(Screen の子 Thin)へ 2 コマに 1 回だけ描き、
+        // 見せるのはその板だけにする。元の画面は写す間だけ点けるので、本人の目・写真・鏡には映らない。写す層も分けるので、手や釦は板に入らない。
+        // PC では呼ばれず、板は消えたまま。板の無い、前に売った台では何も起きない
+        public const int ThinH=360,ThinLayer=28; // 層は、撮影中の覆い(AvrcLoading の 29。どのカメラにも全面に出る)と分ける。同じだと、隣の台の板に覆いの絵が写る
+        protected Renderer thin;
+        private Camera thinEye;
+        private RenderTexture thinFilm;
+        protected int thinTurn,thinEvery=1; // 何コマめに写すか・何コマに 1 回か(OgeDeck._ChooseView が、台の並びの番号と OgeViewOs._ThinEvery で決める)
+        protected void ThinOn(Renderer screen){
+            var at=screen.transform.Find("Thin");
+            if(at==null||thin!=null)return;
+            thin=at.GetComponent<Renderer>();
+            thinEye=at.Find("Eye").GetComponent<Camera>();
+            thinEye.aspect=16f/9f;thinFilm=_FilmOn(null,thinEye,-1f);
+            thin.material.SetTexture("_MainTex",thinFilm);
+            thin.sortingOrder=screen.sortingOrder;thinEye.cullingMask=1<<ThinLayer;
+            screen.gameObject.layer=ThinLayer;
+            at.gameObject.SetActive(true);
+            ThinShot(screen);
+        }
+        // 毎コマ。誰の目にも写真にも映っていない板は描かない
+        protected void ThinTick(Renderer screen){
+            if(thin==null||!thin.isVisible)return;
+            if(OgeViewOs._ThinDue(Time.frameCount,thinTurn,thinEvery))ThinShot(screen);
+        }
+        // 台ごと消された時。入れ物も放す(中身だけだと、台を作るたびに残る)。隠しただけの台では呼ばれないので、戻せばそのまま映る
+        protected void ThinOff(){if(thinFilm==null)return;thinFilm.Release();Destroy(thinFilm);thinFilm=null;}
+        private void ThinShot(Renderer screen){
+            var body=screen.transform.lossyScale; // 台は、置いた人が拡大縮小できる。横だけ伸ばした台は、伸びたまま全部写す(板の絵の大きさは変えない)
+            thinEye.orthographicSize=body.y*.5f;thinEye.aspect=body.x/Mathf.Max(body.y,.0001f);
+            screen.enabled=true;thinEye.Render();screen.enabled=false;
         }
         public Transform _Present(int kind,bool mobile,bool seated,bool manual,Texture source){
             if(!_Flat(kind,mobile,seated,manual)){_HideView();return null;}

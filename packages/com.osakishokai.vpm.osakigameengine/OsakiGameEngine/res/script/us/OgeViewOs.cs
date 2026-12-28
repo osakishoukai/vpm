@@ -48,6 +48,12 @@ namespace com.osakishokai.osakigameengine.us
         public static bool _Best(int tier) {
             return tier >= 4;
         }
+        public static int _ThinEvery(bool mine, int tier, bool empty, float dist) {
+            return mine ? 1 : (tier == 0 ? 63 : (dist > 3.0d ? 7 : (empty ? 3 : 1)));
+        }
+        public static bool _ThinDue(int frame, int turn, int every) {
+            return ((frame + turn) & every) == 0;
+        }
         public static bool _ClaimAllow(int claims, float used, float est, bool urgent, float wait) {
             if (wait >= 0.066d) return true;
             return !(claims > 0 && (double)(used) + est > (urgent ? 2.0d : 1.0d));

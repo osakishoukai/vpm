@@ -171,7 +171,7 @@ namespace com.osakishokai.osakigameengine.us
             TakeWin();
             if (!turned) return;
             listOpen = OgePhotoOs._InList(win);
-            if (logPanelObj != null) logPanelObj.SetActive(false);   // 古い uGUI の一覧の板は使わない
+            if (logPanelObj != null) logPanelObj.SetActive(false);   // 古い uGUI の一覧の板は使わない(一覧は画面に描く。デスクトップの人にだけ灰色の板が浮いていた)
             Repaint();
         }
 

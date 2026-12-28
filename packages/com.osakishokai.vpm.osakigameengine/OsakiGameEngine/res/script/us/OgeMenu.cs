@@ -49,7 +49,7 @@ namespace com.osakishokai.osakigameengine.us
                     s[14] = s[14] | 4194304;
                 }
             } else if (s[6] > 0 && ms > 0) s[6] = ((s[6] - 1 + ms) % 1200) + 1;
-            return ((float)(left < 400 ? left / 400.0d : left > 2000 ? (2400 - left) / 400.0d : 1.0d));
+            return ((float)(left > 2000 ? (2400 - left) / 400.0d : 1.0d));
         }
         public static void _Clock(int[] s, bool down, int ms, int delay) {
             int step = ms > 50 ? 50 : ms;
