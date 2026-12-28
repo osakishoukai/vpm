@@ -75,6 +75,12 @@ namespace com.osakishokai.osakigameengine.us
         public static bool _Due(float since, bool owe) {
             return since > (owe ? OgeWatchOs._Gap() : 2.0d);
         }
+        public static bool _StartIn(int now, float since, bool ended) {
+            return ended || now < 120 || since >= 2.0d;
+        }
+        public static bool _StartLate(float waited) {
+            return waited > 3.0d;
+        }
         public static bool _Owes(bool owe, bool stopped, bool said, bool keys) {
             return owe || stopped != said || keys;
         }

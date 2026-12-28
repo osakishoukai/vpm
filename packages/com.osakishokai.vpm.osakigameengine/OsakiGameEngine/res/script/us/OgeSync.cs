@@ -77,6 +77,8 @@ namespace com.osakishokai.osakigameengine.us
         // ---- 送る(遊ぶ人) ----
         // v = 印(OgeWatchOs._Mark)・種・コマ・直前の押しの替わり目(OgeWatchOs._Put)。得点はどの便にも付く
         protected int startHelp;
+        protected double[] startKeep; // 規則を始める直前の、残した数(_StartGet)。見る人も、この数で始める
+        private float saidStart=-9f;   // それを言った時
         protected bool told; // 台が始めた回だけを見せる。題の釦から規則が自分で始める物(CPU 観戦・くじ)の間、見る人は題のまま
         protected bool gift; // 次に回すコマに、応援が届いている
         protected bool landed; // 着いた応援を、まだ規則に起こしていない
@@ -122,9 +124,14 @@ namespace com.osakishokai.osakigameengine.us
         {
             int from=0;
             while(from<keyN&&!OgeWatchOs._InTail(keyAt[from],koma))from++;
-            var v=new int[OgeWatchOs._Size(keyN-from)];
+            var stats=OgeWatchOs._Is(mark,4)?g._PhotoStats():null; // 終わりの知らせだけ、後ろに結果の数字を足す
+            int more=stats==null?0:stats.Length;
+            var v=new int[OgeWatchOs._Size(keyN-from)+more];
             v[0]=mark;v[1]=round;v[2]=koma;
             for(int i=from;i<keyN;i++)OgeWatchOs._Put(v,i-from,koma,keyAt[i],keyPush[i]);
+            for(int i=0;i<more;i++)v[v.Length-more+i]=stats[i];
+            bool first=OgeWatchOs._Is(mark,2)&&OgeWatchOs._StartIn(koma,Time.time-saidStart,OgeWatchOs._Is(mark,4));
+            if(first){saidStart=Time.time;SendCustomNetworkEvent(NetworkEventTarget.Others,nameof(NetStart),round,startKeep);} // 今を言う前に。先に着けば、見る人はすぐ回に入れる
             said=Time.time;saidKoma=koma;owe=false;
             SendCustomNetworkEvent(NetworkEventTarget.Others,nameof(NetNow),v,scored?g._OsScore():0.0);
         }
@@ -139,6 +146,7 @@ namespace com.osakishokai.osakigameengine.us
         private double[] tellScore=new double[16]; // 聞いた得点。画面がそのコマへ来た時に見せる
         private int tellN;
         private int endAt=-1,endRank; // 終わったコマと段(まだ聞いていなければ -1)
+        private int[] endStats;       // 遊ぶ人の結果の数字
         protected int warm;       // 音も絵も出さずに進める残りのコマ(途中から入った時)
         protected string trace; // 回の記録の頭(作品の名前と規則の版)
         private double[] mine;    // 見ている間、よけておく自分の記録
@@ -146,6 +154,25 @@ namespace com.osakishokai.osakigameengine.us
         protected int viewTier=2;
         private double[] look=new double[2]; // 見せている得点の覚え(OgeWatchOs._FaceNext が書く)
         private double count;     // 差し替えている間、よけておく規則の得点
+        private int heardWho=-1,heardSeed,askWho=-1,askSeed; // 残した数を聞いた回・待っている回
+        private double[] heardStart;
+        private float askAt;
+        // 遊ぶ人の、回の始まりの残した数。NetNow とは別の知らせにする(NetNow の形は、公開した版どうしが同じ部屋に混ざっても届くように変えない)
+        [NetworkCallable(20)]
+        public void NetStart(int seed,double[] start)
+        {
+            var from=NetworkCalling.CallingPlayer;
+            if(own||!opened||!Utilities.IsValid(from)||start==null||!deck._HeardFrom(from.playerId))return;
+            heardWho=from.playerId;heardSeed=seed;heardStart=start;
+        }
+        // その回の残した数。まだ聞いていなければ、少し待ってから、よけた自分の数で始める(NetStart を言わない古い版の人を見る時)。null = まだ待つ
+        private double[] StartOf(int who,int seed)
+        {
+            if(heardWho==who&&heardSeed==seed)return heardStart;
+            if(askWho!=who||askSeed!=seed){askWho=who;askSeed=seed;askAt=Time.time;}
+            if(!OgeWatchOs._StartLate(Time.time-askAt))return null;
+            return replaying?mine:g._StartGet();
+        }
         [NetworkCallable(20)]
         public void NetNow(int[] v,double score)
         {
@@ -160,9 +187,20 @@ namespace com.osakishokai.osakigameengine.us
             }
             bool over=OgeWatchOs._Is(mark,4),same=replaying&&peer==who&&seenRound==v[1];
             if(OgeWatchOs._Old(same,v[2],seen,endAt>=0,over))return;
-            if(!same){real=score;late=OgeWatchOs._LateOf(mark);BeginWatch(who,v[1],OgeWatchOs._HelpOf(mark),v[2],over);}
+            if(!same){
+                var start=StartOf(who,v[1]);
+                if(start==null)return;
+                real=score;late=OgeWatchOs._LateOf(mark);BeginWatch(who,v[1],OgeWatchOs._HelpOf(mark),v[2],over,start);
+            }
             seen=v[2];came=Time.time;
-            for(int i=0;i<v.Length-3;i++){
+            int more=0;
+            if(over){
+                var stats=g._PhotoStats();
+                more=stats==null?0:stats.Length;
+                endStats=new int[more];
+                for(int i=0;i<more;i++)endStats[i]=v[v.Length-more+i];
+            }
+            for(int i=0;i<v.Length-3-more;i++){
                 int at=OgeWatchOs._AtOf(v,i);
                 if(at<=keyLast)continue;
                 int push=OgeWatchOs._PushOf(v,i);
@@ -186,12 +224,13 @@ namespace com.osakishokai.osakigameengine.us
             tellAt[tellN]=at;tellScore[tellN++]=score;
         }
         // 回に入る。始まりを聞いた時も、途中から来た時・始まりが落ちた時も、同じ道
-        private void BeginWatch(int who,int seed,int help,int tick,bool over)
+        private void BeginWatch(int who,int seed,int help,int tick,bool over,double[] start)
         {
             if(!replaying)mine=g._StartGet();
             ResetRun();
             peer=who;seenRound=seed;replaying=true;
             BodyWear();
+            g._StartSet(start); // 自分の残した数は mine によけてある。遊ぶ人の数で始める(残した数で中身の変わる遊び・続けて見た時の足し込み)
             g._Begin(seed,help);
             int at=OgeWatchOs._From(tick,over);
             if(at>0){
@@ -212,7 +251,7 @@ namespace com.osakishokai.osakigameengine.us
             g._OsScoreSet(OgeWatchOs._FaceNext(look,real,Time.unscaledTime,OgeWatchOs._Over(OgePlay._Ended(g._Mode()),warm,paused)));
         }
         protected void FaceOff(){if(OgeWatchOs._Glides(scored,replaying))g._OsScoreSet(count);}
-        // 聞いた終わりのコマへ来た。自分の画面がどうなっていても、遊ぶ人の段と得点で結果にする
+        // 聞いた終わりのコマへ来た。自分の画面がどうなっていても、遊ぶ人の段・得点・結果の数字で結果にする
         private void Finish()
         {
             if(ended||!OgeWatchOs._Ends(endAt,koma))return;
@@ -220,6 +259,7 @@ namespace com.osakishokai.osakigameengine.us
             real=tellScore[tellN-1];tellN=0;
             g.SetProgramVariable("mode",3);
             g.SetProgramVariable("rank",endRank);
+            g._OsStatsSet(endStats);
             if(scored)g._OsScoreSet(real);
         }
         private int[] kiroku=new int[4]; // 見ている間の遅れの控え(OgeKiroku)

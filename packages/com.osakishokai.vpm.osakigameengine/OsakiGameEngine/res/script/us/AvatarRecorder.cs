@@ -155,13 +155,17 @@ namespace com.osakishokai.osakigameengine.us
             shotPending = false;
             hitCoverageMat.SetFloatArray("_Slot", shotTo);
             hitCoverageMat.SetVector("_Grid", new Vector4(cols, rows, ShotSlots, 0f));
+            hitCoverageMat.SetFloat("_Soft", shotSoft);
             VRCGraphics.Blit(shotTex, atlas, hitCoverageMat, 2);
+            if (headShot) AskHead();
         }
 
         private void ReleaseShot()
         {
             shotPending = false;
+            headShot = false;
             if (shotTex != null) { shotTex.Release(); shotTex = null; }
+            if (headTex != null) { headTex.Release(); headTex = null; }
         }
 
         // 撮るポーズの組の印。組が違う台どうしでは使い回さない。
@@ -440,6 +444,7 @@ namespace com.osakishokai.osakigameengine.us
 
         public override void OnAsyncGpuReadbackComplete(VRCAsyncGPUReadbackRequest request)
         {
+            if (request.width == 1) { HeadRead(request); return; }
             if (!hitPending) return;
             hitPending = false;
             if (readSession == 0 || readSession != capSession || readPid != capPid || cols != readCols || rows != readRows) return;
@@ -722,6 +727,14 @@ namespace com.osakishokai.osakigameengine.us
         private bool faceSized;
         private float faceHalf;
         private Vector3 faceFromHead;
+        // 頭のまわり(耳・帽子・髪)が顔の枠からはみ出すかを、顔より前の停止点で、撮影板の空いた 1 枠(一番後ろ)に広く写して測る。
+        // はみ出す体だけ、枠の下の端(胸)を動かさずに枠を広げる。FaceWide 倍まで。それでも余る分は、上と左右の縁をなだらかに消す。はみ出さない体は、何も変わらない
+        private const float FaceWide = 1.6f;
+        private float faceNeed;   // 要る枠の大きさ(今の枠の何倍か)。1 = はみ出さない、0 = まだ測っていない
+        private bool headShot;    // 撮影板の一番後ろの枠に、測るための絵が在る
+        private int headAsk;      // 測った答えを待っている撮影の番号
+        private RenderTexture headTex;
+        private float shotSoft;   // 今の撮影板を表へ写す時に消す縁の幅(枠の幅に対して)
         [Tooltip("ジャンプを撮る間、体ごと上げ下げする高さ(m)。跳んだ時のように尻尾や髪が揺れて写る(0 = 動かさない)")]
         public float jumpLift = 0.35f;
         [Tooltip("ジャンプを撮る間の上げ下げ1回の秒")]
@@ -1021,7 +1034,7 @@ namespace com.osakishokai.osakigameengine.us
             spinRefOk=false; baseFootValid=false;
             lowStill=0; cueAngle=0f; cueAt=0f;
             lap=0; lapShots=0; refs=0; gone=false; endAt=length; longest=0f; trouble=""; missWhy="";
-            got=new bool[cols*rows]; faceGot=new bool[frames[frames.Length-1]]; faceSized=false; refilled=false; feetSet=false; filledCells=0; footU0=.4f; footU1=.6f;
+            got=new bool[cols*rows]; faceGot=new bool[frames[frames.Length-1]]; faceSized=false; faceNeed=0f; headAsk=0; refilled=false; feetSet=false; filledCells=0; footU0=.4f; footU1=.6f;
             codeError=0f; poseError=0f; motionError=0f;
             int stops=0; for(int i=0;i<frames.Length;i++) stops+=_Stops(i);
             done=new bool[stops]; planted=new bool[frames.Length]; plantAt=new Vector3[frames.Length];
@@ -1502,14 +1515,58 @@ namespace com.osakishokai.osakigameengine.us
             up = Mathf.Clamp(up, fh * 0.04f, fh * 0.17f);
             faceHalf = up * 2.8f;
             faceFromHead = Vector3.up * (up + faceHalf * 0.12f);
-            Log("FACE eye=" + (up / fh).ToString("F3") + " half=" + faceHalf.ToString("F3"));
+            Log("FACE eye=" + (up / fh).ToString("F3") + " half=" + faceHalf.ToString("F3") + " need=" + faceNeed.ToString("F2"));
+        }
+
+        // 顔の枠を wide 倍にする。下の端は動かさない
+        private void WidenFace(float wide)
+        {
+            faceFromHead += Vector3.up * (faceHalf * (wide - 1f));
+            faceHalf *= wide;
+        }
+
+        // 頭のまわりを、顔の枠の 2 倍の広さで、撮影板の一番後ろの枠に写す(表へは写さない)
+        private void ShootHead(VRCPlayerApi p, float fh, float foot, int layer)
+        {
+            int w = viewFirst[frames.Length - 1];
+            AimFace(p, fh, foot);
+            WidenFace(2f);
+            faceSized = false; // 本番の枠は、顔を撮る時に測り直す
+            Camera cam = copies[4];
+            AimShot(cam, p.GetBonePosition(HumanBodyBones.Head) + faceFromHead, station.transform.rotation, viewYaw[w], viewPitch[w], viewRoll[w], faceHalf, 3f);
+            cam.cullingMask = layer;
+            cam.targetTexture = ShotTex();
+            cam.allowMSAA = true;
+            cam.rect = new Rect((ShotSlots - 1f) / ShotSlots, 0f, 1f / ShotSlots, 1f);
+            headShot = true;
+            if (renderByEnable) cam.enabled = true;
+            else cam.Render();
+        }
+
+        // 写した絵から、要る枠の大きさを 1 画素に書き(AvrcCoverage.shader の 5 番)、読み戻す
+        private void AskHead()
+        {
+            headShot = false;
+            if (headTex == null) headTex = new RenderTexture(1, 1, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            VRCGraphics.Blit(shotTex, headTex, hitCoverageMat, 5);
+            headAsk = session;
+            VRCAsyncGPUReadback.Request(headTex, 0, TextureFormat.RGBA32, (IUdonEventReceiver)this);
+        }
+
+        private void HeadRead(VRCAsyncGPUReadbackRequest request)
+        {
+            if (headAsk != session) return; // 前の撮影の答え
+            headAsk = 0;
+            byte[] one = new byte[4];
+            if (request.hasError || !request.TryGetData(one, 0)) return; // 次の停止点で、もう一度測る
+            faceNeed = Mathf.Max(1f, one[0] / 64f);
         }
 
         private void MakeCopies()
         {
             if(copies!=null || cams==null || cams.Length<2)return;
-            copies=new Camera[4];
-            for(int i=0;i<4;i++)copies[i]=Instantiate(cams[i/2].gameObject).GetComponent<Camera>();
+            copies=new Camera[5]; // 5 つ目は、顔の枠を測るため
+            for(int i=0;i<5;i++)copies[i]=Instantiate(cams[i/2%2].gameObject).GetComponent<Camera>();
         }
 
         private void Shoot(VRCPlayerApi p, int k, int j)
@@ -1557,7 +1614,11 @@ namespace com.osakishokai.osakigameengine.us
             bool isFace = IsFace(k);
             if (isFace)
             {
-                AimFace(p, fh, curFootY);
+                if (!faceSized)
+                {
+                    AimFace(p, fh, curFootY);
+                    if (faceNeed > 1f) WidenFace(Mathf.Min(faceNeed, FaceWide));
+                }
                 target = p.GetBonePosition(HumanBodyBones.Head) + faceFromHead;
                 ortho = faceHalf;
                 faceGot[j] = true;
@@ -1580,6 +1641,9 @@ namespace com.osakishokai.osakigameengine.us
             int count=seedIdle?nd+4:seedTuck||isFace?4:isTuck?1:nd; // 顔は 2×2 マスを、4 つのカメラで 1 マスずつ撮る
             if(seedIdle || seedTuck || isFace)MakeCopies();
             for(int i=0;i<ShotSlots;i++)shotTo[i]=-1f;
+            // 広げて収まった体は、表情で首を傾けた時に縁へ触れる分だけ。収まらない体は、広く消す
+            shotSoft=!isFace||faceNeed<=1f?0f:faceNeed<=FaceWide?.05f:.14f;
+            if(!isFace && !isTuck && !isAir && !orbit[k] && faceNeed==0f && headAsk==0 && count<ShotSlots && HasViews() && IsFace(frames.Length-1))ShootHead(p,fh,curFootY,layer);
             for (int i=0;i<count;i++)
             {
                 bool copy=(seedIdle && i>=nd)||seedTuck;

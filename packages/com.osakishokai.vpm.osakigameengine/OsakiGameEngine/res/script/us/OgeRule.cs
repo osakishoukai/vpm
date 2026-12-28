@@ -53,6 +53,7 @@ namespace com.osakishokai.osakigameengine.us
         public virtual double _OsPoint(){return 0;}          // 欄 score
         public virtual double _OsScore(){return 0;}          // 得点の欄(photoFields の 1 番目)
         public virtual void _OsScoreSet(double v){}
+        public virtual void _OsStatsSet(int[] v){}           // 結果の数字(並びは _PhotoStats と同じ)
         public virtual float _OsRate(){return 1f;}           // 曲の速さ(sounds.rate)
         public virtual double _OsSongAt(){return -1;}        // 曲の位置合わせ(sounds.bgmFollow)
         public virtual double _OsGain(){return 1;}

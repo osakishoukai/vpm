@@ -135,12 +135,12 @@ namespace com.osakishokai.osakigameengine.us
             BodyWear();
             deck._TraceEnd("次の回"); // 規則を始める前に、前の回の最後の場面と得点で記録を閉じる
             ResetRun();
-            var start=g._StartGet();
+            startKeep=g._StartGet();
             round=seed;startHelp=help;told=true;owe=true;
             g._Begin(seed,help);
             OgeMenu._Enter(os,OgePlay._Delay());
             if(!music.isPlaying)deck._SongStart();
-            deck._TraceBegin(trace,seed,help,start);
+            deck._TraceBegin(trace,seed,help,startKeep);
             Signal();Paint();
         }
         // 今受ける入力(境目の E-8)。釦は、作品が使う物だけが組んで在るので、作品の押しは全部で聞く

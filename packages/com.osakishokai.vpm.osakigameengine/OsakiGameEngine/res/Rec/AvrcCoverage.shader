@@ -68,13 +68,20 @@ Shader "Osaki/OsakiGameEngine/AVRC/Coverage"
             V vert(float4 p : POSITION, float2 uv : TEXCOORD0) { V o; o.pos = UnityObjectToClipPos(p); o.uv = uv; return o; }
             float _Slot[8];
             float4 _Grid;
+            float _Soft; // 顔の大写し(撮影板の 0〜3 番 = 2×2 マス)の、上と左右の縁を消す幅。0 = 消さない
+            float soft(float2 at)
+            {
+                float2 e = float2(min(at.x, 1.0 - at.x), at.y);
+                return _Soft > 0.0 ? smoothstep(0.0, _Soft, e.x) * smoothstep(0.0, _Soft, e.y) : 1.0;
+            }
             float4 frag(V i) : SV_Target
             {
                 float2 at = float2(i.uv.x, 1.0 - i.uv.y) * _Grid.xy, cell = floor(at), p = at - cell;
                 float id = cell.y * _Grid.x + cell.x, slot = -1.0;
                 [unroll] for (int n = 0; n < 8; ++n) if (abs(_Slot[n] - id) < 0.5) slot = n;
                 clip(slot);
-                return tex2Dlod(_MainTex, float4((slot + p.x) / _Grid.z, 1.0 - p.y, 0, 0));
+                float low = floor(slot * 0.5 + 0.25);
+                return tex2Dlod(_MainTex, float4((slot + p.x) / _Grid.z, 1.0 - p.y, 0, 0)) * soft((float2(slot - low * 2.0, low) + p) * 0.5);
             }
             ENDCG
         }
@@ -135,6 +142,36 @@ Shader "Osaki/OsakiGameEngine/AVRC/Coverage"
                 float4 c = tex2Dlod(_MainTex, float4((cell - row * _Grid.x + x - slot) / _Grid.x, 1.0 - (row + y) / _Grid.y, 0, 0));
                 return y < 0.0 || y >= 1.0 ? float4(0, 0, 0, 0) : c;
             }
+            ENDCG
+        }
+        // 5番: 顔の枠を何倍にすれば、頭のまわりが収まるかを測る(AvatarRecorder.AskHead)。撮影板の一番後ろの枠に、顔の枠の 2 倍の広さ(下の端は同じ)で写してある。1 画素の板へ、64 を掛けて書く
+        Pass
+        {
+            CGPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "UnityCG.cginc"
+            sampler2D_float _MainTex;
+            struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+            V vert(float4 p : POSITION, float2 uv : TEXCOORD0) { V o; o.pos = UnityObjectToClipPos(p); o.uv = uv; return o; }
+            float4 _Grid;
+            // 頭の骨より上(枠の下の端から、枠の半分の .52 倍より上)だけを見る。肩と胸が枠で切れるのは、はみ出しに数えない。
+            // 枠の縁を越えた体が無ければ 1。在れば、縁との間に 8% の空きが残る大きさ
+            float need()
+            {
+                float2 far = float2(0.0, 0.0);
+                [loop] for (int y = 0; y < 96; ++y)
+                [loop] for (int x = 0; x < 96; ++x)
+                {
+                    float2 at = (float2(x, y) + 0.5) / 96.0; // 左下から
+                    float2 pos = float2(abs(at.x - 0.5), at.y) * 4.0; // 顔の枠の半分を 1 とした、真ん中からの横と、下の端からの高さ
+                    float a = tex2Dlod(_MainTex, float4((_Grid.z - 1.0 + at.x) / _Grid.z, at.y, 0, 0)).a;
+                    if (pos.y > 0.52 && a >= 100.0 / 255.0) far = max(far, pos);
+                }
+                return far.x > 1.0 || far.y > 2.0 ? max(far.x, far.y * 0.5) / 0.92 : 1.0;
+            }
+            float4 frag(V i) : SV_Target { return float4(min(ceil(need() * 64.0), 255.0) / 255.0, 0, 0, 1); }
             ENDCG
         }
     }
