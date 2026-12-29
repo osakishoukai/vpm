@@ -213,8 +213,26 @@ namespace com.osakishokai.osakigameengine.editor
             if((at-old).magnitude>.01f)at.y=Floor(new Vector3(at.x,Mark(frame,Screen).position.y,at.z),hold,old.y);
             memo.SetPositionAndRotation(at,Quaternion.LookRotation(Flat(to.MultiplyVector(memo.forward)),Vector3.up));
         }
+        // 枠の中で隠していないか。枠より上(台・台を入れた親)の表示は見ない。部屋ごと隠してある台を「枠に何も無い = 画面だけの枠」と読むと、体が画面の右上に座ってしまう。
+        // 枠とゲームの両方を消してある時も、台ごと隠したのと同じ
+        static bool Shown(Transform t,Transform frame)
+        {
+            for(;t&&t!=frame;t=t.parent)if(!t.gameObject.activeSelf)return false;
+            if(frame.gameObject.activeSelf)return true;
+            var game=frame.parent?GameIn(frame.parent):null;
+            return game&&!game.gameObject.activeSelf;
+        }
         // 枠の見えている物の控え。飾りを隠す・消す・戻すと変わる(道具が付けた物は数えない)
-        internal static string Worn(Transform frame)=>string.Join(" ",Own(frame).Where(t=>t.name!=Made&&t.gameObject.activeInHierarchy&&(t.name==Top||t.GetComponent<MeshRenderer>())&&!t.GetComponentsInParent<Transform>(true).Any(p=>p.name==Made)).Select(t=>t.GetInstanceID()));
+        internal static string Worn(Transform frame)=>string.Join(" ",Own(frame).Where(t=>t.name!=Made&&Shown(t,frame)&&(t.name==Top||t.GetComponent<MeshRenderer>())&&!t.GetComponentsInParent<Transform>(true).Any(p=>p.name==Made)).Select(t=>t.GetInstanceID()));
+        // 合わせ直した値を Udon へ書けるか。U# を組み終わる前に始めると途中で止まり、体の座る所が枠の無い台の所へ戻ったまま残る
+        internal static bool CanSync(Transform hold)
+        {
+            var game=GameIn(hold);if(!game)return true;
+            var deck=Deck(game);var code=UdonSharpEditorUtility.GetUdonSharpProgramAsset(deck);
+            if(!code)return false;
+            try{code.UpdateProgram();if(code.GetRealProgram()==null)return false;UdonSharpEditorUtility.CopyProxyToUdon(deck);return true;}
+            catch(Exception){return false;}
+        }
         internal static void Refit(Transform hold)
         {
             var game=GameIn(hold);var frame=FrameIn(hold);if(!game||!frame)return;
@@ -330,7 +348,7 @@ namespace com.osakishokai.osakigameengine.editor
             }
             var shape=Shape(frame);
             var top=Mark(frame,Top);
-            SitTop(deck,shape,mark,eye,ahead,s,top&&top.gameObject.activeInHierarchy?top:null); // 屋根ごと隠した目印は使わず、残った形の上の縁に座る
+            SitTop(deck,shape,mark,eye,ahead,s,top&&Shown(top,frame)?top:null); // 屋根ごと隠した目印は使わず、残った形の上の縁に座る
             Sync(deck);
 
             foreach(var t in Own(frame))if(t.name.StartsWith("OGE_")&&!Known.Contains(t.name)&&t.name!=Made&&t!=frame&&!t.GetComponent<MeshRenderer>())
@@ -408,7 +426,7 @@ namespace com.osakishokai.osakigameengine.editor
             var list=new List<(Transform,Vector3[])>();
             foreach(var t in Own(frame)){
                 var r=t.GetComponent<MeshRenderer>();var m=t.GetComponent<MeshFilter>();
-                if(!r||!r.enabled||!m||!m.sharedMesh||!t.gameObject.activeInHierarchy||t.GetComponentsInParent<Transform>(true).Any(p=>p.name==Made||p.name==Stick||p.name==Buttons))continue;
+                if(!r||!r.enabled||!m||!m.sharedMesh||!Shown(t,frame)||t.GetComponentsInParent<Transform>(true).Any(p=>p.name==Made||p.name==Stick||p.name==Buttons))continue;
                 var w=m.sharedMesh.vertices.Select(t.TransformPoint).ToArray();
                 list.Add((t,m.sharedMesh.triangles.Select(i=>w[i]).ToArray()));
             }
@@ -457,7 +475,7 @@ namespace com.osakishokai.osakigameengine.editor
             var frame=FrameIn(hold);var deck=Deck(GameIn(hold));if(!Sits(deck))return false;
             var mark=Mark(frame,Screen);var top=Mark(frame,Top);float s=deck.transform.parent.lossyScale.y;
             Vector3 eye=mark.position-mark.forward*(OgeBus.ScreenZ-OgeBus.SeatZ)*s;var ahead=Quaternion.LookRotation(Flat(mark.forward),Vector3.up);
-            var edge=Edge(Shape(frame),mark,eye,ahead,s,top&&top.gameObject.activeInHierarchy?top:null,out float high,out float yaw);
+            var edge=Edge(Shape(frame),mark,eye,ahead,s,top&&Shown(top,frame)?top:null,out float high,out float yaw);
             OgeSeatTop.RootT(edge,yaw,Vector3.down*high,OgeSeatTop.H[OgeSeatTop.Mid],high,out var hips);
             return (deck.topSpot.position-(eye+ahead*hips)).magnitude>.03f*Mathf.Max(s,.3f);
         }

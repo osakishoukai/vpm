@@ -12,10 +12,10 @@ namespace com.osakishokai.osakigameengine.editor
     // どれも、買った人の操作と同じ 1 回の Ctrl+Z で戻る。
     static class OgeFrameWatch
     {
-        class Seen{public Matrix4x4 frame,game;public string worn;}
+        class Seen{public Matrix4x4 frame,game;public string worn;public bool on;}
         static readonly Dictionary<Transform,Seen> seen=new Dictionary<Transform,Seen>();
         static readonly HashSet<Transform> late=new HashSet<Transform>();
-        static double at;static int group;static bool busy;
+        static double at;static int group,again;static bool busy;
 
         [InitializeOnLoadMethod] static void Start()
         {
@@ -32,7 +32,7 @@ namespace com.osakishokai.osakigameengine.editor
         static void Note(Transform h)
         {
             var f=OgeFrame.FrameIn(h);var g=OgeFrame.GameIn(h);
-            if(f&&g)seen[h]=new Seen{frame=f.localToWorldMatrix,game=g.localToWorldMatrix,worn=OgeFrame.Worn(f)};else seen.Remove(h);
+            if(f&&g)seen[h]=new Seen{frame=f.localToWorldMatrix,game=g.localToWorldMatrix,worn=OgeFrame.Worn(f),on=h.gameObject.activeInHierarchy};else seen.Remove(h);
         }
         static bool Near(Matrix4x4 a,Matrix4x4 b){for(int i=0;i<16;i++)if(Mathf.Abs(a[i]-b[i])>1e-4f)return false;return true;}
         internal static void Look()
@@ -51,13 +51,14 @@ namespace com.osakishokai.osakigameengine.editor
             if(!seen.TryGetValue(h,out var was)){Note(h);if(OgeFrame.Astray(h))Later(h);return;}
             Matrix4x4 a=f.localToWorldMatrix,b=g.localToWorldMatrix;
             bool frameMoved=!Near(a,was.frame),gameMoved=!Near(b,was.game);
-            if(!frameMoved&&!gameMoved&&was.worn==OgeFrame.Worn(f))return;
+            bool back=!was.on&&h.gameObject.activeInHierarchy;was.on=h.gameObject.activeInHierarchy; // 隠した台が、また見えた(隠している間は、床が読めていないかもしれない)
+            if(!frameMoved&&!gameMoved&&!back&&was.worn==OgeFrame.Worn(f))return;
             if(frameMoved&&!gameMoved)Put(g,a*was.frame.inverse*was.game);
             else if(gameMoved&&!frameMoved)Put(f,b*was.game.inverse*was.frame);
             if(frameMoved!=gameMoved)OgeFrame.MoveHome(h,was.frame,f); // 両方なら入れ物ごと動いた。控えも一緒に動いている
             Note(h);Later(h);
         }
-        static void Later(Transform h){late.Add(h);at=EditorApplication.timeSinceStartup+.3;group=Undo.GetCurrentGroup();}
+        static void Later(Transform h){again=0;late.Add(h);at=EditorApplication.timeSinceStartup+.3;group=Undo.GetCurrentGroup();}
         static void Put(Transform t,Matrix4x4 m)
         {
             Undo.RecordObject(t,"枠を動かす");
@@ -68,7 +69,10 @@ namespace com.osakishokai.osakigameengine.editor
         internal static void Settle(bool now)
         {
             if(late.Count==0||Off||!now&&(GUIUtility.hotControl!=0||EditorApplication.timeSinceStartup<at))return;
-            var list=late.Where(h=>h).ToArray();late.Clear();busy=true;
+            var list=late.Where(h=>h).ToArray();
+            // OGE を新しくした直後など、U# を組み終わるまで待つ(1 秒おき。60 回で諦めて、そのまま試す)
+            if(!list.All(OgeFrame.CanSync)&&again++<60){at=EditorApplication.timeSinceStartup+1;return;}
+            late.Clear();busy=true;
             try{foreach(var h in list){OgeFrame.Refit(h);Note(h);}Undo.CollapseUndoOperations(group);}
             catch(Exception e){Debug.LogWarning("[OGE] 枠に合わせ直せません: "+e.Message);}
             finally{busy=false;}
