@@ -66,7 +66,7 @@ namespace com.osakishokai.osakigameengine.us
                     m[536 + slot] = 2;
                 }
             } else {
-                slot = OgePlay._FxOldest(now, from, to, 8);
+                slot = OgeMix._Yield(m, len, from, to, now);
                 if (slot < 0) {
                     m[3] = 6;
                     return -1;
@@ -86,6 +86,21 @@ namespace com.osakishokai.osakigameengine.us
             from[slot] = m[536 + slot] == 2 ? (double)(len[392 + slot]) + OgeMix._FadeTime() : now;
             to[slot] = from[slot] + len[m[1]];
             len[(m[536 + slot] == 2 ? 408 : 400) + slot] = OgeMix._Gain(m, len);
+            return slot;
+        }
+        public static int _Yield(int[] m, float[] len, double[] from, double[] to, float now) {
+            int slot = -1;
+            float least = 0;
+            for (int i = 0; i < 8; i++) {
+                if (to[i] <= now) continue;
+                float all = ((float)(to[i] - from[i]));
+                float left = ((float)((to[i] - now) / (all > ((float)(0.01d)) ? all : ((float)(0.01d)))));
+                left = ((float)(left * len[(m[536 + i] == 2 ? 408 : 400) + i]));
+                if (slot < 0 || left < least) {
+                    slot = i;
+                    least = left;
+                }
+            }
             return slot;
         }
         public static bool _Waits(int[] m, int slot) {
@@ -183,7 +198,7 @@ namespace com.osakishokai.osakigameengine.us
             for (int i = 0; i < 8; i++) if (to[i] > now) busy++;
             m[5] = 0;
             if (busy <= room) return -1;
-            int slot = OgePlay._FxOldest(now, from, to, 8);
+            int slot = OgeMix._Yield(m, len, from, to, now);
             if (slot >= 0) {
                 OgeMix._Lost(m, from, slot, now);
                 if (m[536 + slot] == 0) len[392 + slot] = now;

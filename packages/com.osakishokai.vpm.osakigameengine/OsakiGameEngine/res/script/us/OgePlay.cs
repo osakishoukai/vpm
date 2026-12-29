@@ -75,20 +75,6 @@ namespace com.osakishokai.osakigameengine.us
         public static float _FxGain(int others) {
             return ((float)(1.0d / System.Math.Sqrt(others + 1.0d)));
         }
-        public static int _FxOldest(float now, double[] started, double[] ends, int slots) {
-            int slot = -1;
-            float least = 0;
-            for (int i = 0; i < slots; i++) {
-                if (ends[i] <= now) continue;
-                float len = ((float)(ends[i] - started[i]));
-                float left = ((float)((ends[i] - now) / (len > ((float)(0.01d)) ? len : ((float)(0.01d)))));
-                if (slot < 0 || left < least) {
-                    slot = i;
-                    least = left;
-                }
-            }
-            return slot;
-        }
         public static bool _Title(int mode) {
             return mode == 0;
         }

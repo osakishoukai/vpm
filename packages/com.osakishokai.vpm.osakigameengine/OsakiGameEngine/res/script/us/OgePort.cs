@@ -96,7 +96,7 @@ namespace com.osakishokai.osakigameengine.us
         }
         public override void _Release()
         {
-            if(own){SyncStop();deck._TraceEnd("席を降りた");}
+            if(own){SyncStop();deck._TraceEnd("席を降りた");_Help(0);} // アシストは、座っている間だけ
             options._OwnerOff();own=false;_MenuReset(false);peer=-1;deck._SongStop();options._State(-1,0,0,false);
         }
         public override void _ResetView()

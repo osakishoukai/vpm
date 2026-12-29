@@ -37,19 +37,20 @@ namespace com.osakishokai.osakigameengine.us
         // 回が替わった。前の回の控えを捨てる
         protected void SyncClear()
         {
-            koma=0;keyN=0;keyLast=0;hold=0;saidKoma=0;gift=false;landed=false;gifts=0;
+            koma=0;keyN=0;keyLast=0;lost=false;hold=0;saidKoma=0;gift=false;landed=false;gifts=0;
             seen=0;tellN=0;endAt=-1;held=false;ended=false;warm=0;watchDebt=0f;
             OgeWatchOs._FaceFrom(look,0);
             cheers=OgeUreta._Cheers(trace,cheers);
         }
         // ---- 押しの替わり目の控え。遊ぶ人は知らせに入れる分、見る人はこれから使う分 ----
         private int koma; // この回で規則を進めたコマの数(絵を止める間も数える。g.tick は止まる)
-        private int[] keyAt=new int[64],keyPush=new int[64];
+        private int[] keyAt=new int[256],keyPush=new int[256]; // 見る人の端末が何秒か止まっても、その間の押しが入る数
+        private bool lost; // 使う前の押しを捨てた(見る人)
         private int keyN,keyLast,hold; // keyLast = 一番新しい替わり目のコマ・hold = 次のコマへ続く押し
         private void Keep(int at,int push)
         {
-            if(keyN==keyAt.Length){ // いっぱいなら、一番古い物を捨てる
-                keyN--;
+            if(keyN>=(own?64:keyAt.Length)){ // いっぱいなら、一番古い物を捨てる。遊ぶ人は知らせに入れる分だけでよい
+                keyN--;lost=true;
                 for(int i=0;i<keyN;i++){keyAt[i]=keyAt[i+1];keyPush[i]=keyPush[i+1];}
             }
             keyAt[keyN]=at;keyPush[keyN++]=push;keyLast=at;
@@ -289,11 +290,14 @@ namespace com.osakishokai.osakigameengine.us
         {
             koma++;
             int push=hold,n=0;
-            for(int i=0;i<keyN;i++){
-                if(keyAt[i]<=koma){push=OgeWatchOs._Join(push,keyPush[i]);continue;}
-                keyAt[n]=keyAt[i];keyPush[n++]=keyPush[i];
+            if(keyN>0&&keyAt[0]<=koma){ // 使う物が無いコマでは、並びに触らない
+                for(int i=0;i<keyN;i++){
+                    if(keyAt[i]<=koma){push=OgeWatchOs._Join(push,keyPush[i]);continue;}
+                    keyAt[n]=keyAt[i];keyPush[n++]=keyPush[i];
+                }
+                keyN=n;
             }
-            keyN=n;hold=OgeWatchOs._Held(push);
+            hold=OgeWatchOs._Held(push);
             if(cheers&&!ended&&(gift||OgeWatchOs._Gifted(push)))g._Cheer();
             gift=false;
             g._Tick(OgeWatchOs._Push(push,false));
@@ -318,15 +322,16 @@ namespace com.osakishokai.osakigameengine.us
                 if(OgeViewOs._ClaimNeeded(focus)&&!deck._ClaimView(OgeWatchOs._SkipMs(),false))return;
                 float began=Time.realtimeSinceStartup;
                 while(OgeWatchOs._Rush(warm,Time.realtimeSinceStartup-began)){StepWatch(false);warm--;}
-                if(warm==0){watchDebt=0f;Paint();}
+                if(warm<=0){warm=0;watchDebt=0f;Paint();} // 早送りの間に結果まで来ると、負になる
                 return;
             }
             float silent=Time.time-came;
             if(!ended){
                 float lag=OgeWatchOs._Lag(seen,silent,koma);
                 if(OgeWatchOs._Waits(koma,seen,lag))return;
-                int skip=OgeWatchOs._Jump(lag);
-                koma+=skip;g.tick+=skip;
+                int skip=OgeWatchOs._Jump(lag,lost);
+                if(skip>0){koma+=skip;g.tick+=skip;lost=false;}
+                else{warm=OgeWatchOs._Chase(lag);if(warm>0)return;}
                 dt*=OgeWatchOs._Rate(lag);
             }
             watchDebt+=dt;
