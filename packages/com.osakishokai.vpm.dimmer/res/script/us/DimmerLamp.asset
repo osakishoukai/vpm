@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: DimmerLamp
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 0ca1aebe3159d754cb3e79b9f8f128b5,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 2c5f560112676e54ba31a16fdac42f9c,
     type: 2}
   udonAssembly: 
   assemblyError: 
@@ -21,7 +21,7 @@ MonoBehaviour:
   compiledVersion: 2
   behaviourSyncMode: 1
   hasInteractEvent: 1
-  scriptID: 4250585558864332087
+  scriptID: 7086592160916948998
   serializationData:
     SerializedFormat: 2
     SerializedBytes: 

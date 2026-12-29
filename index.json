@@ -259,6 +259,27 @@
           },
           "url": "https://github.com/osakishoukai/vpm/releases/download/dimmer-1.0.0/com.osakishokai.vpm.dimmer-1.0.0.zip",
           "zipSHA256": "395a6ed1c5ac9ee2ea0c596ad800fd31bf32a93a29218abd3ad160bbd8aece52"
+        },
+        "1.0.1": {
+          "name": "com.osakishokai.vpm.dimmer",
+          "displayName": "Dimmer",
+          "version": "1.0.1",
+          "unity": "2022.3",
+          "description": "明るさの調整(U#・シェーダー)",
+          "license": "MIT",
+          "author": {
+            "name": "Osaki Shoukai",
+            "url": "https://osakishoukai.github.io/"
+          },
+          "vpmDependencies": {
+            "com.vrchat.worlds": ">=3.10.6"
+          },
+          "legacyFolders": {
+            "Assets/Osaki/Dimmer/res/shader": "",
+            "Assets/Osaki/Dimmer/res/script/us": ""
+          },
+          "url": "https://github.com/osakishoukai/vpm/releases/download/dimmer-1.0.1/com.osakishokai.vpm.dimmer-1.0.1.zip",
+          "zipSHA256": "2fad5b2c3a51f388ba089e23ac783685c9defcdc824f68a07fe65b3052707749"
         }
       }
     },

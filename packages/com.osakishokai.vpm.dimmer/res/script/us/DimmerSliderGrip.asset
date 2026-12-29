@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: DimmerSliderGrip
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 1d591f12d29862e469922ce9ecfdd8f7,
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 7500738352b52c4499515d3aff621d6c,
     type: 2}
   udonAssembly: 
   assemblyError: 
@@ -21,7 +21,7 @@ MonoBehaviour:
   compiledVersion: 2
   behaviourSyncMode: 1
   hasInteractEvent: 0
-  scriptID: 7890891916989877449
+  scriptID: -5247998032947032675
   serializationData:
     SerializedFormat: 2
     SerializedBytes: 
