@@ -43,7 +43,8 @@ Shader "Osaki/OgeTablet/TabletShell"
 
             half4 frag(V i):SV_Target
             {
-                float2 stepX=ddx(i.model.xy),stepY=ddy(i.model.xy); // 微分はここだけ(どの分岐よりも前。分岐の中だと AMD で細い線が出る)
+                float3 wideX=ddx(i.model),wideY=ddy(i.model); // 微分はここだけ(どの分岐よりも前。分岐の中だと AMD で細い線が出る)
+                float2 stepX=wideX.xy,stepY=wideY.xy;
                 float3 n = normalize(i.n);
                 float3 v = normalize(i.eye);
                 half edge = 1 - saturate(dot(n,v));
@@ -51,7 +52,10 @@ Shader "Osaki/OgeTablet/TabletShell"
                 half shine = saturate(1 - abs(stripe-.43)*4.3);
                 half metal = saturate(i.shade.a*2);
                 half glow = saturate(i.shade.a*2 - 1);
-                half3 c = i.shade.rgb;
+                // 光る線は幅 1mm。1 画素より細くなる遠さでは、点々に切れて光るので、枠の色へ溶かす
+                half keep = saturate(.0014/max(1e-5,sqrt(max(dot(wideX,wideX),dot(wideY,wideY)))));
+                half3 c = lerp(i.shade.rgb,half3(.019,.018,.047),glow*(1-keep*keep));
+                glow *= keep*keep;
                 c += (1-glow) * ((.018 + .28*metal) * shine*shine +
                     edge*edge*half3(.12,.15,.23)*(.25+.75*metal));
                 c *= 1 + 1.55*glow;

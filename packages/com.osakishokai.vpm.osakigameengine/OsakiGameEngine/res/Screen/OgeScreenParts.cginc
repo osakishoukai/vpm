@@ -2587,7 +2587,11 @@ float4 ogeTextShade(int piece,float2 uv,float2 pos,float4 tag,float4 tint,float2
     p.x+=body.x*.5-TEXT_PAD.x;
     float wide=ogeRimNow.x/tint.z;
     float3 ink=ogeTextCover(word,tag.w,tint.x,textDots(look),p,tint.z,wide,ogeCastNow.xy/tint.z,textFat(wide),ogeRimNow.w>0.,min(ogeCastNow.z/tint.z,.09));
-    float4 c=ogeInk(fadeInk(float4(lerp(top.rgb,low.rgb,sat(p.y/.8+.5)),ink.x),float2(p.x/max(body.x-TEXT_PAD.x*2.,.01),p.y+.5)));
+    float down=sat(p.y/.8+.5);
+#ifdef OGE_TEXT_STEP
+    if(ogeLook(look,4).w>7.5)down=ogeEdge(p.y*tint.z/max(.0001,ogeDots.y));
+#endif
+    float4 c=ogeInk(fadeInk(float4(lerp(top.rgb,low.rgb,down),ink.x),float2(p.x/max(body.x-TEXT_PAD.x*2.,.01),p.y+.5)));
     if(ogeRimNow.x>0.)c=rimUnder(c,ink.y);
     if(ogeRimNow.w>0.)c=shadowUnder(c,ink.z);
     return c*tint.a;

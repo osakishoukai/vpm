@@ -324,14 +324,14 @@ namespace com.osakishokai.osakigameengine.us
             float silent=Time.time-came;
             if(!ended){
                 float lag=OgeWatchOs._Lag(seen,silent,koma);
-                if(OgeWatchOs._Waits(koma,lag))return;
+                if(OgeWatchOs._Waits(koma,seen,lag))return;
                 int skip=OgeWatchOs._Jump(lag);
                 koma+=skip;g.tick+=skip;
                 dt*=OgeWatchOs._Rate(lag);
             }
             watchDebt+=dt;
             if(!OgeViewOs._PaintDue(focus,Time.unscaledTime,nextPaint))return;
-            int steps=OgePlay._Steps(watchDebt);
+            int steps=OgeWatchOs._Upto(OgePlay._Steps(watchDebt),koma,seen,ended);
             if(steps==0)return;
             if(OgeViewOs._ClaimNeeded(focus)&&!deck._ClaimView(steps*.5f,false))return;
             for(int i=0;i<steps;i++)StepWatch(true);

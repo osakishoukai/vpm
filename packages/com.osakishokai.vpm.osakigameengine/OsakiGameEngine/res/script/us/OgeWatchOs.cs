@@ -6,6 +6,9 @@ namespace com.osakishokai.osakigameengine.us
         public static float _Gap() {
             return ((float)(0.2d));
         }
+        public static float _Quiet() {
+            return ((float)(0.4d));
+        }
         public static int _Tail() {
             return 48;
         }
@@ -73,7 +76,7 @@ namespace com.osakishokai.osakigameengine.us
             return v[2] + 1 - ((int)((v[3 + i] >> 24 & 255) / 5));
         }
         public static bool _Due(float since, bool owe) {
-            return since > (owe ? OgeWatchOs._Gap() : 2.0d);
+            return since > (owe ? OgeWatchOs._Gap() : OgeWatchOs._Quiet());
         }
         public static bool _StartIn(int now, float since, bool ended) {
             return ended || now < 120 || since >= 2.0d;
@@ -101,10 +104,14 @@ namespace com.osakishokai.osakigameengine.us
             return 90;
         }
         public static float _Lag(int heard, float silent, int now) {
-            return ((float)(heard + silent * 60.0d - OgeWatchOs._Behind() - now));
+            float ahead = ((float)(silent * 60.0d - OgeWatchOs._Behind()));
+            return ((float)(heard + (ahead > 0.0d ? 0.0d : ahead) - now));
         }
-        public static bool _Waits(int now, float lag) {
-            return now == 0 && lag < 0.0d;
+        public static bool _Waits(int now, int heard, float lag) {
+            return now >= heard || now == 0 && lag < 0.0d;
+        }
+        public static int _Upto(int steps, int now, int heard, bool ended) {
+            return ended || steps < heard - now ? steps : heard - now;
         }
         public static float _Rate(float lag) {
             float v = ((float)(lag / 90.0d));
