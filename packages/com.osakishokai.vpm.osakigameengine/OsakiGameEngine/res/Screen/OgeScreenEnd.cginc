@@ -138,12 +138,6 @@
 #define OGE_P_16 (piece==-16)
 #endif
 #ifdef OGE_K_RESULT
-#ifndef ORS_HUDA
-#define ORS_HUDA 0
-#endif
-#if ORS_ART==1||ORS_HUDA==1
-Quad ogeResultArt(int j,float4 at,float t);
-#endif
 #if ORS_LIST==1
 Quad ogeResultList(int j,float4 at,float t);
 #endif
@@ -256,7 +250,7 @@ Quad ogeResHero(int n_j,int n_rank,float n_x,float n_foot,float n_high,float n_s
         bool n_two=false;
         bool n_hands=(((n_kind==0)||(n_kind==3))||(n_kind==11));
         if((n_kind==0)){
-            float n_u=ogeResTurn(n_s,1.15);
+            float n_u=ogeResTurn(n_s,1.2);
             n_air=(n_u/0.52);
             n_up=(22.*ogeResArc(n_air));
             n_sy=(1.-(0.1*ogeResArc(((n_u-0.52)/0.22))));
@@ -274,17 +268,19 @@ Quad ogeResHero(int n_j,int n_rank,float n_x,float n_foot,float n_high,float n_s
         }
         if((n_kind==4)){
             float n_u=(ogeResTurn(n_s,1.5)*3.4);
-            n_up=(17.*(ogeResArc(n_u)+ogeResArc((n_u-1.))));
+            float n_high2=(ogeResArc(n_u)+ogeResArc((n_u-1.)));
+            n_up=(17.*n_high2);
+            n_sy=((((1.+(0.09*n_high2))-(0.1*ogeResArc(((n_u-0.8)/0.4))))-(0.14*ogeResArc(((n_u-1.85)/0.65))))-(0.08*ogeResArc(((n_u-2.9)/0.5))));
         }
         if((n_kind==8)){
-            n_lean=(((0.03*sin((n_s*1.1)))-0.1)-(0.26*ogeResEase((n_s/0.9))));
+            n_lean=(((0.03*sin((n_s*1.0471976)))-0.1)-(0.26*ogeResEase((n_s/0.9))));
             n_sy=(1.-(0.05*ogeResEase((n_s/0.9))));
         }
         if((n_kind==10)){
-            n_lean=(0.13*sin((n_s*2.6)));
+            n_lean=(0.13*sin((n_s*2.6179939)));
         }
         if((n_kind==11)){
-            n_lean=(0.08*sin((n_s*2.)));
+            n_lean=(0.08*sin((n_s*2.0943951)));
         }
         float n_land=(1.-(n_up/60.));
         if((n_j==0)){
@@ -361,7 +357,7 @@ Quad ogeResCard(int n_j0){
     bool n_fresh=OGE_RESULT_NEW;
     int n_rank=(0>((ORS_RANKS-1)<int(floor(n_h.z+.5))?(ORS_RANKS-1):int(floor(n_h.z+.5)))?0:((ORS_RANKS-1)<int(floor(n_h.z+.5))?(ORS_RANKS-1):int(floor(n_h.z+.5))));
     int n_tier=ogeRankTier(n_rank);
-    bool n_stage=((ORS_ART==1)||(ORS_HERO==1));
+    bool n_stage=(ORS_HERO==1);
     bool n_hasRight=((ORS_RANK==1)||n_stage);
     bool n_only=((ORS_SCORE==0)&&(ORS_STATS==0));
     float n_px=(n_hasRight?280.:480.);
@@ -383,7 +379,7 @@ Quad ogeResCard(int n_j0){
     float n_j_f=float(n_j0);
     float n_part_f=OGE_NIL;
     bool n_found=false;
-    {[loop] for(float at_n_i=0.;at_n_i<19.5;at_n_i+=1.){int n_i=int(at_n_i+.5);
+    {[loop] for(float at_n_i=0.;at_n_i<20.5;at_n_i+=1.){int n_i=int(at_n_i+.5);
         float n_c_f=float(orsCount(n_i));
         if((!n_found)){
             if((n_j_f<n_c_f)){
@@ -397,49 +393,29 @@ Quad ogeResCard(int n_j0){
     }}
     int n_j=int((n_j_f+0.5));
     int n_part=int((n_part_f+0.5));
-    bool n_over=(((ORS_ART==1)&&(n_part==2))&&(n_j>=48));
     float n_open=ogeResEase((n_t/0.24));
     float n_cardY=(n_py+(12.*(1.-n_open)));
     float n_scoreY=((ORS_STATS>0)?156.:206.);
     float n_bestY=((ORS_STATS>0)?218.:274.);
-    bool n_showCard=(((ORS_SCORE==1)||(ORS_STATS>0))||((ORS_RANK==0)&&(ORS_ART==0)));
+    bool n_showCard=(((ORS_SCORE==1)||(ORS_STATS>0))||(ORS_RANK==0));
     Quad n_q=off();
     if((n_part==0)){
         n_q=ogeResVeil(n_j,sat((n_t/0.22)));
     }
 #if (ORS_RANK==1)
     {
-        if((((n_part==1)||n_over)&&(n_t>=0.78))){
-            int n_m=(n_over?(n_j-47):n_j);
-            n_q=ogeRankShow(n_m,n_rank,float2(n_rx,n_rankY),((n_letterW*n_big)/ogeDen(ogeRankStep(n_tier))),(n_t-0.78));
-            if((n_m==0)){
-                n_q=ogeOrbitClear(n_q,(((orsLineW(n_rank)*min(1.5,(330./max(1.,orsLineW(n_rank)))))*0.5)+10.));
+        if(((n_part==1)&&(n_t>=0.78))){
+            n_q=ogeRankShow(n_j,n_rank,float2(n_rx,n_rankY),((n_letterW*n_big)/ogeDen(ogeRankStep(n_tier))),(n_t-0.78));
+            if((n_j==0)){
+                n_q=ogeOrbitLayer(n_q,false);
             }
         }
     }
 #endif
-#if (ORS_ART==1)
-    {
-        if(((n_part==2)&&(!n_over))){
-            n_q=ogeResultArt(n_j,float4(736.,360.,320.,204.),n_t);
-        }
-    }
-#else
 #if (ORS_HERO==1)
     {
         if(((n_part==2)&&(n_t>=0.18))){
-            n_q=ogeFaded(ogeResHero(n_j,n_rank,float(((ORS_HUDA==1)?862:736)),466.,156.,(n_t-0.52)),ogeResEase(((n_t-0.18)/0.34)));
-        }
-    }
-#endif
-#endif
-#if (ORS_HUDA==1)
-    {
-        if(((n_part==2)&&(n_j>=2))){
-            n_q=off();
-        }
-        if((((n_part==2)&&(n_j>=2))&&(n_t>=0.52))){
-            n_q=ogeFaded(ogeNoHero(ogeResultArt((n_j-2),float4(658.,368.,236.,196.),(n_t-0.52))),ogeResEase(((n_t-0.52)/0.34)));
+            n_q=ogeFaded(ogeResHero(n_j,n_rank,736.,466.,156.,(n_t-0.52)),ogeResEase(((n_t-0.18)/0.34)));
         }
     }
 #endif
@@ -464,7 +440,7 @@ Quad ogeResCard(int n_j0){
         n_q=ogeRunShadow(0,16,0,n_j,n_L,((n_cardY-(n_ph*0.5))+26.),min(1.375,(320./ogeDen(ORS_TITLE_W))),0,rgba(OGE_C_fff8e1,n_open),1.5);
     }
     if((n_part==5)){
-#if (((ORS_SCORE==0)&&(ORS_RANK==0))&&(ORS_ART==0))
+#if ((ORS_SCORE==0)&&(ORS_RANK==0))
         {
             if((n_j<6)){
                 n_q=ogeRunShadow(0,10,0,n_j,n_px,210.,3.5,1,rgba(OGE_C_fff8e1,n_open),2.5);
@@ -712,6 +688,13 @@ Quad ogeResCard(int n_j0){
     {
         if(((((n_part==19)&&n_helped)&&(!n_fresh))&&(n_t>=0.72))){
             n_q=ogeRunShadow(0,96,0,n_j,n_px,n_bestY,1.,1,rgba(OGE_C_8affd0,sat(((n_t-0.72)/0.18))),1.5);
+        }
+    }
+#endif
+#if (ORS_RANK==1)
+    {
+        if(((n_part==20)&&(n_t>=0.78))){
+            n_q=ogeOrbitLayer(ogeRankShow(0,n_rank,float2(n_rx,n_rankY),((n_letterW*n_big)/ogeDen(ogeRankStep(n_tier))),(n_t-0.78)),true);
         }
     }
 #endif
