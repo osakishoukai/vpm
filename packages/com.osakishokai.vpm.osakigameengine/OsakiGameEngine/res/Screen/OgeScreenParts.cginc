@@ -116,6 +116,9 @@
 #ifndef OGE_C_4d4382
 #define OGE_C_4d4382 0x4d4382
 #endif
+#ifndef OGE_C_5b3a2e
+#define OGE_C_5b3a2e 0x5b3a2e
+#endif
 #ifndef OGE_C_5cc8ff
 #define OGE_C_5cc8ff 0x5cc8ff
 #endif
@@ -181,6 +184,9 @@
 #endif
 #ifndef OGE_C_ffda74
 #define OGE_C_ffda74 0xffda74
+#endif
+#ifndef OGE_C_ffdb55
+#define OGE_C_ffdb55 0xffdb55
 #endif
 #ifndef OGE_C_ffdc66
 #define OGE_C_ffdc66 0xffdc66
@@ -377,8 +383,8 @@ bool ogeShowPlay(float n_mode){
 bool ogeShowDecor(float n_mode,float n_high){
     return (!((n_high>0.5)&&ogeShowPlay(n_mode)));
 }
-bool ogeShowHold(float n_scene,bool n_stay){
-    return ((n_scene<2.5)||n_stay);
+bool ogeShowHold(float n_scene){
+    return (n_scene<2.5);
 }
 bool ogeStillTag(float n_tag){
     int n_p=int(floor(n_tag+.5));
@@ -390,7 +396,7 @@ bool ogeDropTag(float n_tag,bool n_hero){
 }
 #define OGE_DECOR_ON ogeShowDecor(g_mode,g_bdHigh)
 #define OGE_MOOD_ON ogeShowPlay(g_mode)
-#define OGE_HOLD_ON ogeShowHold(state(ROW_OS_RESULT+1).x,OGE_RESULT_STAY)
+#define OGE_HOLD_ON ogeShowHold(state(ROW_OS_RESULT+1).x)
 #define OGE_STILL_TAG(p) ogeStillTag(p)
 #define OGE_DROP_TAG(p,hero) ogeDropTag(p,hero)
 #define OGE_WORD_FAT .3
@@ -2274,6 +2280,69 @@ float4 heroLookShade(int piece,float2 uv,float2 pos,float4 tag,float4 tint,float
     return c*tint.a;
 }
 #endif
+#if defined(OGE_USE_KIT_MUTEKI) || defined(OGE_OSKIT_MUTEKI)
+Quad heroMuteki(Quad q,float left,float full){
+    int p=int(floor(q.tag.x+.5));
+    if(left<=0.||q.box.z<=0.||(p!=-109&&p!=-2004))return q;
+    float last=min(120.,max(full,1.)*.5),k=sat(left/last)*sat((full-left+4.)/16.),t=left/300.;
+    q.tag.x=-2046.;q.tag.w=0.;
+    q.tint=float4(t-floor(t),k,0.,q.tint.a);
+#ifdef OGE_RESULT_HERO
+    if(!OGE_HOLD_ON)q=off();
+#endif
+    return q;
+}
+float3 _mutekiHue(float h){
+    float t=(h-floor(h))*6.,i=floor(t),f=smoothstep(.55,1.,t-i);float3 a=float3(1.,.0,.01),b=float3(1.,.16,0.);
+    if(i>4.5){a=float3(.36,0.,.85);b=float3(1.,0.,.01);}else if(i>3.5){a=float3(0.,.11,1.);b=float3(.36,0.,.85);}else if(i>2.5){a=float3(0.,.56,.04);b=float3(0.,.11,1.);}
+    else if(i>1.5){a=float3(1.,.78,0.);b=float3(0.,.56,.04);}else if(i>.5){a=float3(1.,.16,0.);b=float3(1.,.78,0.);}
+    return lerp(a,b,f);
+}
+#define MUTEKI_BIG 1.5
+float4 _mutekiRise(float2 uv,float2 size,float turn,float k,float side){
+    float4 c=float4(OGE_NIL,OGE_NIL,OGE_NIL,OGE_NIL);float dot1=MUTEKI_BIG/121.;
+    [loop]
+    for(int i=0;i<30;i++){
+        float n=float(i),an=(n/30.+turn)*6.2831853;if(sin(an)*side<=0.)continue;
+        float lane=n-floor(n/3.)*3.,p=turn*(6.+lane)+n*.37,rank=n*.618034;p-=floor(p);rank-=floor(rank);
+        float w=floor(4.*sat(1.-p*1.45)*sat((k*1.15-rank)*8.)+.5),h=w+3.;if(w<1.)continue;
+        float2 at=float2(.5+cos(an)*22.*(1.-p*.35)*dot1,.816-(2.-sin(an)*5.+p*48.*lerp(.35,1.,k)+h*.5)*dot1),d=abs(uv-at)*size,px=max(ogeDots,float2(.0001,.0001));
+        float2 o=(float2(w,h)*.5*dot1*size-d)/px,q=(float2(max(1.,w*.5),h-2.)*.5*dot1*size-d)/px;
+        float3 ink=p<.3?float3(1.,.913,.571):float3(1.,.638,.069);
+        float4 one=float4(lerp(ink,float3(1.,1.,1.),ogeEdge(q.x)*ogeEdge(q.y)),1.)*(ogeEdge(o.x)*ogeEdge(o.y));
+        c=one+c*(1.-one.a);
+    }
+    return c;
+}
+float4 mutekiShade(int piece,float2 uv,float2 pos,float4 tag,float4 tint,float2 size){
+    int cell=int(tag.z+.5);float k=tint.y;float2 px=1./ogeDen(size),per2=ogeDots*px*512.,at=uv*512.,base=floor(at-.5)+.5,f=at-base;
+    float per=max((per2.x+per2.y)*.5,.0001),body=OGE_NIL,sum=OGE_NIL;bool small=per>1.;float3 c=float3(OGE_NIL,OGE_NIL,OGE_NIL);float2 m=clamp((f-.5)/clamp(per,.5,1.)+.5,0.,1.);
+    [loop]
+    for(int i=0;i<4;i++){
+        float2 o=float2(i==0||i==2?OGE_NIL:1.,i<2?OGE_NIL:1.),w=lerp(1.-f,f,o),v=lerp(1.-m,m,o);
+        float4 t=ogeHero(cell,(small?at+(o-.5)*.5*per2:base+o)/512.);float inside=t.a*t.a*t.a*(small?.25:v.x*v.y+.001);
+        body+=t.a*(small?.25:w.x*w.y);c+=ogeHeroLight(t.rgb)*inside;sum+=inside;
+    }
+    if(!small)body=ogeEdge((body-.5)/per);
+    float4 r=float4(c/max(sum,.00001)*body,body);
+    if(body<.999){
+        float inner=OGE_NIL,band=OGE_NIL,wide=HERO_WIDE+4.6*k;
+        [loop]
+        for(int i=0;i<30;i++){
+            float an=float(i)*(i<10?.6283185:.3141593);float a=ogeHero(cell,uv+float2(cos(an),sin(an))*(i<10?HERO_WIDE:wide)*px).a;
+            if(i<10)inner+=a;else band+=a;
+        }
+#ifndef OGE_HERO_PLAIN
+        r+=float4(OGE_HERO_LINE,1.)*sat(inner*.8)*(1.-r.a);
+#endif
+        r+=float4(_mutekiHue(atan2G(uv.y-.52,uv.x-.5)*.1591549+tint.x),1.)*(sat(band*.55)*sat(k*5.))*(1.-r.a);
+        r+=_mutekiRise(uv,size,1.-tint.x,k,-1.)*(1.-r.a);
+    }
+    float4 fore=_mutekiRise(uv,size,1.-tint.x,k,1.);
+    r=fore+r*(1.-fore.a);
+    return r*tint.a;
+}
+#endif
 #if defined(OGE_USE_KIT_ME) || defined(OGE_OSKIT_ME)
 #define ME_FOOT 0
 #define ME_MID 1
@@ -3522,6 +3591,33 @@ float4 roadShade(int piece,float2 uv,float2 pos,float4 tag,float4 tint,float2 si
     return c*(m.a*tint.a*clamp((min(x-side.x,side.y-x))/wide+.5,0.,1.));
 }
 #endif
+#if defined(OGE_USE_KIT_PRIMO) || defined(OGE_OSKIT_PRIMO)
+Quad primoPart(int part){
+    int who=part/2;
+    part-=who*2;
+    float4 a=state(ROW_primoN+who*2);
+    int k=int(a.x+.5);
+    if(k==0)return off();
+    float t=a.y,tall=state(ROW_primoN+who*2+1).x,high=tall*1.2654,turn=OGE_NIL;
+    if(part==1){
+        if(k!=2)return off();
+        float big=tall*.3*sat((t-10.)/40.)+.1;
+        return ogeRim(ogeShape(SHAPE_STAR,a.z,a.w-tall*1.22,big,big,t*.1,0.,1.,OGE_C_ffdb55,1.),2.4,OGE_C_5b3a2e);
+    }
+    if(who==1&&k==2)high*=.05+.95*sat(t/10.);
+    if(k==1)high*=.05+.95*sat(t/14.);
+    if(k==4)turn=.13*sin(t*.28);
+    Quad q=ogeArt(k==1?ART_OGE_PRIMO_NERU:(k==2?ART_OGE_PRIMO_SUWARU:ART_OGE_PRIMO_BANZAI),a.z-high*.0702,a.w-high*.4569,high,turn,1.);
+    if(k==1){float b=.025*sin(t*.06);return ogeStretch(q,1.-b,1.+b,.5,.957);}
+    if(k==2){
+        if(t<14.){q.box.y-=tall*.18*sin(t/14.*3.1416);return q;}
+        float c=sat((t-14.)/40.);
+        q.box.x+=1.6*c*sin(t*1.3);
+        return ogeStretch(q,1.+.14*c,1.-.18*c,.5,.957);
+    }
+    return ogeHopLoop(q,t/22.,tall*(k==3?.16:.07));
+}
+#endif
 #if defined(OGE_USE_SECRET)
 float2 ogeSecretStar(){
     float2 r_=float2(OGE_NIL,OGE_NIL);
@@ -3786,24 +3882,24 @@ Quad ogeOwnValue(int n_k,int n_flags){
                 d_=true;
             }
             else if((n_k<3)){
-                i0_=(95+n_k);f0_=(n_b.x+((n_k==1)?(26.-(n_b.z*0.5)):((n_b.z*0.5)-26.)));f1_=n_y;f2_=1.375;c0_=rgba(ogeValueInk(n_d),1.);c_=1;
+                i0_=(96+n_k);f0_=(n_b.x+((n_k==1)?(26.-(n_b.z*0.5)):((n_b.z*0.5)-26.)));f1_=n_y;f2_=1.375;c0_=rgba(ogeValueInk(n_d),1.);c_=1;
                 d_=true;
             }
             else {
 #if defined(OGE_VALUE_SUBS)
                 {
                     if((n_k==3)){
-                        i0_=(98+n_d);f0_=n_b.x;f1_=(n_y-5.);f2_=1.125;c0_=rgba(ogeValueInk(n_d),1.);c_=1;
+                        i0_=(99+n_d);f0_=n_b.x;f1_=(n_y-5.);f2_=1.125;c0_=rgba(ogeValueInk(n_d),1.);c_=1;
                         d_=true;
                     }
                     else if((n_k==4)){
-                        i0_=((98+n_d)+OGE_VALUE);f0_=n_b.x;f1_=(n_y+8.5);f2_=0.75;c0_=rgba(OGE_C_d6d2f5,1.);c_=1;
+                        i0_=((99+n_d)+OGE_VALUE);f0_=n_b.x;f1_=(n_y+8.5);f2_=0.75;c0_=rgba(OGE_C_d6d2f5,1.);c_=1;
                         d_=true;
                     }
                 }
 #else
                 if((n_k==3)){
-                    i0_=(98+n_d);f0_=n_b.x;f1_=n_y;f2_=1.375;c0_=rgba(ogeValueInk(n_d),1.);c_=1;
+                    i0_=(99+n_d);f0_=n_b.x;f1_=n_y;f2_=1.375;c0_=rgba(ogeValueInk(n_d),1.);c_=1;
                     d_=true;
                 }
 #endif
@@ -5072,6 +5168,10 @@ Quad ogePhoto(int n_j){
 }
 Quad ogeQuiet(Quad q,bool on,bool hero){
     if(on&&OGE_DROP_TAG(q.tag.x,hero))q=off();
+    return q;
+}
+Quad ogeNoHero(Quad q){
+    if(abs(q.tag.x+109.)<.5||abs(q.tag.x+2004.)<.5||abs(q.tag.x+2006.)<.5)q=off();
     return q;
 }
 #if defined(OGE_USE_TITLE)

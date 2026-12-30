@@ -321,7 +321,8 @@
 #define AT_OS_PHOTO_LIST 12
 #define OGE_RESULT_NEW (frac(floor(state(ROW_OS_RESULT+1).w/1.+.02)/2.)>.25)
 #define OGE_RESULT_VALUE (int(floor(frac(floor(state(ROW_OS_RESULT+1).w/2.+.02)/8.)*8.+.5)))
-#define OGE_RESULT_STAY (frac(floor(state(ROW_OS_RESULT+1).w/16.+.02)/2.)>.25)
+#define OGE_RESULT_ASSIST (frac(floor(state(ROW_OS_RESULT+1).w/16.+.02)/2.)>.25)
+#define OGE_RESULT_CHEER (frac(floor(state(ROW_OS_RESULT+1).w/32.+.02)/2.)>.25)
 #define ORS_ROW ROW_OS_RESULT
 float _OgePull;
 #define OGE_U 1

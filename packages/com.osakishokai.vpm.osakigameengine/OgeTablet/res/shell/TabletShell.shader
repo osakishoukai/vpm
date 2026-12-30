@@ -52,10 +52,12 @@ Shader "Osaki/OgeTablet/TabletShell"
                 half shine = saturate(1 - abs(stripe-.43)*4.3);
                 half metal = saturate(i.shade.a*2);
                 half glow = saturate(i.shade.a*2 - 1);
-                // 光る線は幅 1mm。1 画素より細くなる遠さでは、点々に切れて光るので、枠の色へ溶かす
+                // 明るい縁(光る線・金・銀。どれも幅 1〜2mm。枠は a が .08 まで)は、1 画素より細くなる遠さでは点々に切れて光るので、枠の色へ溶かす
                 half keep = saturate(.0014/max(1e-5,sqrt(max(dot(wideX,wideX),dot(wideY,wideY)))));
-                half3 c = lerp(i.shade.rgb,half3(.019,.018,.047),glow*(1-keep*keep));
-                glow *= keep*keep;
+                keep *= keep;
+                half3 c = lerp(i.shade.rgb,half3(.019,.018,.047),saturate(i.shade.a*2.9-.3)*(1-keep));
+                glow *= keep;
+                metal *= keep;
                 c += (1-glow) * ((.018 + .28*metal) * shine*shine +
                     edge*edge*half3(.12,.15,.23)*(.25+.75*metal));
                 c *= 1 + 1.55*glow;
