@@ -439,3 +439,4 @@ namespace com.osakishokai.ogetablet.us
         }
     }
 }
+// com.osakishokai.vpm.osakigameengine 1.5.2
