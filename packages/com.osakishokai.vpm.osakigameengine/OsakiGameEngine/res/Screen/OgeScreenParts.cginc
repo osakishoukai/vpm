@@ -504,6 +504,7 @@ float4 ogeLeaveRect(int view,int dev){
 float4 ogeUiRect(int view,int btnId,int dev){
     int k=view*16+btnId;float4 r=float4(OGE_NIL,OGE_NIL,OGE_NIL,OGE_NIL);
     if(k==26)r=float4(480.,334.,260.,68.);
+    if(k==27)r=float4(75.,510.67,126.,45.);
     if(k==32)r=float4(480.,334.,260.,56.);
     if(k==34)r=float4(65.,510.67,106.,45.);
     if(k==35)r=float4(176.,510.67,100.,45.);
@@ -575,6 +576,10 @@ float4 ogeFace(int v,int j,int flags,int dev){
     if(v==1&&j<3){
             part=j-0;
             r=float4(10.,191.,0.,1.);
+    }
+    if(v==1&&j>=3&&j<6){
+            part=j-3;
+            r=float4(11.,223.,0.,0.);
     }
     if(v==2&&j<3){
             part=j-0;
@@ -2192,7 +2197,7 @@ float4 orbitShade(int piece,float2 uv,float2 pos,float4 tag,float4 tint,float2 s
     float3 body=foil?float3(1.,.84,.36):tint.rgb,soft=max(body,float3(0.,0.,0.));
     float away=length(max(abs(o)-hold,float2(0.,0.)))/ogeDen(k);
     float high=ogeDen(max(max(soft.r,soft.g),soft.b));float3 deep=pow(soft/high,float3(1.8,1.8,1.8))*high;
-    float4 c=float4(deep,0.);
+    float4 c=float4(deep,0.),star=float4(1.,1.,1.,0.);
     if(!front){
         c=orbitOver(c,lerp(deep,body,.35),.88*exp(-pow(max(away/46.,0.),1.5)));
         c=orbitOver(c,body,.92*exp(-pow(max(away/16.,0.),1.4)));
@@ -2215,8 +2220,9 @@ float4 orbitShade(int piece,float2 uv,float2 pos,float4 tag,float4 tint,float2 s
         }
         float2 tip=r*float2(cos(head*6.2831853),sin(head*6.2831853)),u=abs(o-tip)/ogeDen(thick);
         float glint=max(exp(-u.y*2.2)*(1.-smoothstep(0.,7.,u.x)),exp(-u.x*2.2)*(1.-smoothstep(0.,7.,u.y)));
-        c=orbitOver(c,body,glint);c=orbitOver(c,float3(1.,1.,.96),(glint-.35)*1.7);
+        star=orbitOver(star,body,glint);star=orbitOver(star,float3(1.,1.,.96),(glint-.35)*1.7);
     }
+    c=orbitOver(c,star.rgb,star.a);
     float2 rim=size*.5-abs(o);
     return ogeInk(float4(c.rgb,c.a*smoothstep(0.,m*.4,min(rim.x,rim.y))*tint.a));
 }
@@ -5416,3 +5422,4 @@ Quad ogeGameCompose(int id);
 #if defined(OGE_USE_TITLE)
 Quad ogeSceneCompose(int id){if(ogeSceneTitle())return off();return ogeGameCompose(id);}
 #endif
+// com.osakishokai.vpm.osakigameengine 1.6.0

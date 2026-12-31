@@ -79,6 +79,57 @@ namespace com.osakishokai.osakigameengine.editor
             text.font=font;text.fontSize=size;text.text=word;text.alignment=TextAnchor.MiddleCenter;
             text.raycastTarget=false;text.supportRichText=false;text.color=color;return text;
         }
+        // 指して選ぶ板の 36 段。段は上から 0〜35。横は Slider の値、縦はどの段に触れたか
+        static void Rows(RectTransform sheet,UdonBehaviour deck,bool laser){
+            for(int i=0;i<36;i++){
+                var row=Node(sheet,"Row"+i,0,0,0,0);
+                row.anchorMin=new Vector2(0,(35-i)/36f);row.anchorMax=new Vector2(1,(36-i)/36f);
+                var s=row.gameObject.AddComponent<Slider>();
+                s.targetGraphic=Face(row,new Color32(0,0,0,0),true);s.navigation=new Navigation{mode=Navigation.Mode.None};
+                s.transition=Selectable.Transition.None;
+                s.handleRect=Node(row,"X",0,0,0,0);s.direction=Slider.Direction.LeftToRight;
+                var ev=row.gameObject.AddComponent<EventTrigger>();
+                void On(EventTriggerType id,params string[] calls){Calls(ev,deck,id,calls);}
+                string high="_PointHigh"+i/6,low="_PointLow"+i%6;
+                if(laser){On(EventTriggerType.PointerEnter,high,low,"_PointStrip");On(EventTriggerType.PointerDown,high,low,"_PointOn");}
+                else{On(EventTriggerType.PointerEnter,high,low);On(EventTriggerType.PointerDown,high,low,"_PointOn");}
+                On(EventTriggerType.PointerUp,"_PointOff");
+            }
+        }
+        // VR の指して選ぶ板。画面の絵に重ねる世界の Canvas で、VRChat 本体のレーザーが当たり、引き金で押す
+        public static void BuildVrPoint(Transform t,UdonBehaviour deck){
+            var old=t.Find("VrPoint");if(old)UnityEngine.Object.DestroyImmediate(old.gameObject);
+            var sheet=Node(t,"VrPoint",0,0,OgeBus.GameWidth,OgeBus.GameHeight);
+            sheet.gameObject.AddComponent<Canvas>().renderMode=RenderMode.WorldSpace;
+            sheet.gameObject.AddComponent<GraphicRaycaster>();
+            sheet.gameObject.AddComponent<VRCUiShape>().AllowFocusView=false;
+            // 札の当たり(ScreenZ-.0005)より奥。札が出ていれば札が勝つ
+            sheet.localPosition=new Vector3(0,OgeBus.ScreenCenterY,OgeBus.ScreenZ-.0002f);
+            sheet.localScale=Vector3.one*OgeBus.GameUnitM;
+            Rows(sheet,deck,true);
+            // 引く前の横の位置を読む 36 列のマス。指している段の上へ移る(OgeTouchBoard の _PointStrip)。段より手前
+            var strip=Node(sheet,"Strip",0,0,0,0);
+            for(int i=0;i<36;i++){
+                var cell=Node(strip,"Cell"+i,0,0,0,0);
+                cell.anchorMin=new Vector2(i/36f,0);cell.anchorMax=new Vector2((i+1)/36f,1);
+                var s=cell.gameObject.AddComponent<Slider>();
+                s.targetGraphic=Face(cell,new Color32(0,0,0,0),true);s.navigation=new Navigation{mode=Navigation.Mode.None};
+                s.transition=Selectable.Transition.None;
+                s.handleRect=Node(cell,"X",0,0,0,0);s.direction=Slider.Direction.LeftToRight;
+                var ev=cell.gameObject.AddComponent<EventTrigger>();
+                string high="_PointColHigh"+i/6,low="_PointColLow"+i%6;
+                Calls(ev,deck,EventTriggerType.PointerEnter,high,low);Calls(ev,deck,EventTriggerType.PointerDown,high,low,"_PointCell");Calls(ev,deck,EventTriggerType.PointerUp,"_PointOff");
+            }
+            strip.gameObject.SetActive(false);
+            var edge=sheet.gameObject.AddComponent<EventTrigger>(); // 板へ入った時・板の外へ出た時だけ届く
+            Calls(edge,deck,EventTriggerType.PointerEnter,"_PointBack");Calls(edge,deck,EventTriggerType.PointerExit,"_PointAway");
+            sheet.gameObject.SetActive(false);
+        }
+        static void Calls(EventTrigger ev,UdonBehaviour deck,EventTriggerType id,params string[] calls){
+            var e=new EventTrigger.Entry{eventID=id};
+            foreach(string call in calls)UnityEventTools.AddStringPersistentListener(e.callback,deck.SendCustomEvent,call);
+            ev.triggers.Add(e);
+        }
         public static RectTransform Build(Transform t,UdonBehaviour deck,TextAsset source,Font font)
         {
             var data=JsonUtility.FromJson<Spec>(source.text);
@@ -174,22 +225,7 @@ namespace com.osakishokai.osakigameengine.editor
             if(data.point){
                 // 指して選ぶ板。読み方は OgeTouchBoard の _PointOn。段は上から 0〜35。釦より下(先に描く)に置き、釦が勝つ
                 var sheet=Node(pad,"Point",0,0,data.pictureWidth,data.height);
-                for(int i=0;i<36;i++){
-                    var row=Node(sheet,"Row"+i,0,0,0,0);
-                    row.anchorMin=new Vector2(0,(35-i)/36f);row.anchorMax=new Vector2(1,(36-i)/36f);
-                    var s=row.gameObject.AddComponent<Slider>();
-                    s.targetGraphic=Face(row,new Color32(0,0,0,0),true);s.navigation=new Navigation{mode=Navigation.Mode.None};
-                    s.transition=Selectable.Transition.None;
-                    s.handleRect=Node(row,"X",0,0,0,0);s.direction=Slider.Direction.LeftToRight;
-                    var ev=row.gameObject.AddComponent<EventTrigger>();
-                    void On(EventTriggerType id,params string[] calls){
-                        var e=new EventTrigger.Entry{eventID=id};
-                        foreach(string call in calls)UnityEventTools.AddStringPersistentListener(e.callback,deck.SendCustomEvent,call);
-                        ev.triggers.Add(e);
-                    }
-                    string high="_PointHigh"+i/6,low="_PointLow"+i%6;
-                    On(EventTriggerType.PointerEnter,high,low);On(EventTriggerType.PointerDown,high,low,"_PointOn");On(EventTriggerType.PointerUp,"_PointOff");
-                }
+                Rows(sheet,deck,false);
                 sheet.SetAsFirstSibling();sheet.gameObject.SetActive(false);
             }
             if(!pad.GetComponent<CanvasGroup>())pad.gameObject.AddComponent<CanvasGroup>();
@@ -244,4 +280,4 @@ namespace com.osakishokai.osakigameengine.editor
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.5.2
+// com.osakishokai.vpm.osakigameengine 1.6.0

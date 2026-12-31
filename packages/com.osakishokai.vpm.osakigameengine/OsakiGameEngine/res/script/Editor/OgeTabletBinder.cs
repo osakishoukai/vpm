@@ -57,4 +57,4 @@ namespace com.osakishokai.osakigameengine.editor
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.5.2
+// com.osakishokai.vpm.osakigameengine 1.6.0

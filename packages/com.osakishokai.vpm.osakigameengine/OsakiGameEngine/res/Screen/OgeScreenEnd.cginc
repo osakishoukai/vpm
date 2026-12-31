@@ -379,7 +379,7 @@ Quad ogeResCard(int n_j0){
     float n_j_f=float(n_j0);
     float n_part_f=OGE_NIL;
     bool n_found=false;
-    {[loop] for(float at_n_i=0.;at_n_i<20.5;at_n_i+=1.){int n_i=int(at_n_i+.5);
+    {[loop] for(float at_n_i=0.;at_n_i<19.5;at_n_i+=1.){int n_i=int(at_n_i+.5);
         float n_c_f=float(orsCount(n_i));
         if((!n_found)){
             if((n_j_f<n_c_f)){
@@ -404,11 +404,14 @@ Quad ogeResCard(int n_j0){
     }
 #if (ORS_RANK==1)
     {
-        if(((n_part==1)&&(n_t>=0.78))){
+        if((((n_part==1)&&(n_t>=0.78))&&(n_j<100))){
             n_q=ogeRankShow(n_j,n_rank,float2(n_rx,n_rankY),((n_letterW*n_big)/ogeDen(ogeRankStep(n_tier))),(n_t-0.78));
             if((n_j==0)){
                 n_q=ogeOrbitLayer(n_q,false);
             }
+        }
+        if((((n_part==1)&&(n_t>=0.78))&&(n_j==100))){
+            n_q=ogeOrbitLayer(ogeRankShow(0,n_rank,float2(n_rx,n_rankY),((n_letterW*n_big)/ogeDen(ogeRankStep(n_tier))),(n_t-0.78)),true);
         }
     }
 #endif
@@ -688,13 +691,6 @@ Quad ogeResCard(int n_j0){
     {
         if(((((n_part==19)&&n_helped)&&(!n_fresh))&&(n_t>=0.72))){
             n_q=ogeRunShadow(0,96,0,n_j,n_px,n_bestY,1.,1,rgba(OGE_C_8affd0,sat(((n_t-0.72)/0.18))),1.5);
-        }
-    }
-#endif
-#if (ORS_RANK==1)
-    {
-        if(((n_part==20)&&(n_t>=0.78))){
-            n_q=ogeOrbitLayer(ogeRankShow(0,n_rank,float2(n_rx,n_rankY),((n_letterW*n_big)/ogeDen(ogeRankStep(n_tier))),(n_t-0.78)),true);
         }
     }
 #endif
@@ -1325,3 +1321,4 @@ float4 frag(Stage i):SV_Target {
     float4 c=shade(i.uv,i.pos,i.tag,i.tint,i.rect0,i.size,i.geom);
     return OGE_STAYED(toFilm(c,i.tag,i.pos));
 }
+// com.osakishokai.vpm.osakigameengine 1.6.0

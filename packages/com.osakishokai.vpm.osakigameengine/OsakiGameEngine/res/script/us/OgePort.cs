@@ -82,7 +82,7 @@ namespace com.osakishokai.osakigameengine.us
             creditBuf=new float[OgePanel.RowCreditsRows*4];
             g._Begin(OgePlay._SeedFirst(),0);
             options.credits=creditBody;
-            opened=true;options._Device();options._Open();
+            opened=true;beat=(int)(Random.value*8f);options._Device();options._Open();
             _Title();
             OgeKiroku._Ban(trace,options.device);
         }
@@ -191,10 +191,11 @@ namespace com.osakishokai.osakigameengine.us
             return false;
         }
         private float idleAt,idlePhase=-1f,idleDebt;
+        private int beat; // 始まりは台ごとに散らす(眠る台が同じコマに起きない)
         // 親クラスの Update は、UdonSharp では作品のクラスに入らない。作品の Update がこれを呼ぶ
         protected void Frame()
         {
-            if(!opened)return;
+            if(!opened||OgeViewOs._Doze(own||replaying,viewTier,++beat))return;
             float dt=Time.unscaledDeltaTime;
             SyncTurn();
             if(picks&&(own||replaying))panel._Song(deck);
@@ -276,7 +277,8 @@ namespace com.osakishokai.osakigameengine.us
             bool join=OgePlay._JoinOpen(scene,peer,deck._Vacant());
             float after=(float)g.resultT;
             int dev=options._WriteUi(row,scene,after,join);
-            bool aim=OgePlay._Aim(pointer,own,pointed,OgePlay._Running(scene),paused);
+            // VR は本体のレーザーだけ。指す印を重ねない
+            bool aim=options._Kind()!=1&&OgePlay._Aim(pointer,own,pointed,OgePlay._Running(scene),paused);
             if(aim)row[OgePanel.RowMenuCursor]=new Color(pointX,pointY,1f,row[OgePanel.RowMenuCursor].a); // 指す印。本人の画面だけ
             // row[14] は出口の共通の書き手だけが書く(Web の ogeWriteExitState と同じ形)
             OgePanel.WriteExitState(row,OgePlay._ExitMenu(own,OgeMenu._OwnerMenu(os),scene),deck.bus.bgm,deck.bus.se,dev&3,(dev&4)!=0);
@@ -293,4 +295,4 @@ namespace com.osakishokai.osakigameengine.us
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.5.2
+// com.osakishokai.vpm.osakigameengine 1.6.0

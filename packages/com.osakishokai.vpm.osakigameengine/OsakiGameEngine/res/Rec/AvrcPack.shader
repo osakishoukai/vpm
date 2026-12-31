@@ -46,4 +46,4 @@ Shader "Osaki/OsakiGameEngine/AVRC/Pack"
         }
     }
 }
-
+// com.osakishokai.vpm.osakigameengine 1.6.0

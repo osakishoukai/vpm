@@ -11,25 +11,89 @@ namespace com.osakishokai.osakigameengine.us
         protected abstract bool PhoneGame(); // その台で、遊んでいる最中(指の台だけが聞く)
         protected abstract void BoardDevice(int inputCode);
         protected abstract void BoardPoint();
-                // 指して選ぶゲーム(規則に _PointNo)のスマホ: 絵の上に透明な板 Point を重ねる。Udon は指の座標を読めないので、
-        // 横はその段の Slider の値、縦は 36 段(960×540 の 15 刻み)のどれに触れているかで読む。段の数はマスの数と関係なくいつも同じ
+        // 指して選ぶゲーム(規則に _PointNo)のスマホと VR: 絵の上に透明な板を重ねる(スマホは PhonePad/Point、VR は VRChat のレーザーが当たる VrPoint)。
+        // Udon は指やレーザーの座標を読めないので、横はその段の Slider の値、縦は 36 段(960×540 の 15 刻み)のどれに触れているかで読む。段の数はマスの数と関係なくいつも同じ
         private UnityEngine.UI.Slider finger;
         private int fingerHigh,fingerLow;
         protected abstract bool PointBoard();
+        // VR は、VRChat 本体のレーザーが当たる透明な板 VrPoint を、指して選べる間だけ出す。自前の線や狙いは作らない。台は指して選べるかだけを言う
+        private GameObject laser;
+        protected void PointOpen(bool open)
+        {
+            bool on=open&&OgeExit.IsLocalVr();
+            if(laser==null){
+                if(!on)return;
+                var found=transform.parent.Find("VrPoint");
+                if(found==null)return;
+                laser=found.gameObject;
+            }
+            if(laser.activeSelf==on)return;
+            if(!on){_PointCancel();across=-1;away=false;}
+            laser.SetActive(on);
+        }
+        // 今、指を読む板。レーザーの板が出ていればそれ、でなければ遊んでいる指の台の板。無ければ null
+        private Transform PointPlate()
+        {
+            if(laser!=null&&laser.activeSelf)return laser.transform;
+            if(!PhoneGame())return null;
+            return (touchSurface!=null?touchSurface:transform.parent.Find("PhonePad")).Find("Point");
+        }
         protected abstract OgeGame PointTarget(int act); // その指を渡す相手。渡さない時は null
         // 指の点を、絵の目盛りにしてゲームへ渡す
         protected void PointFinger(int act){var to=PointTarget(act);if(to==null)return;var at=FingerAt();to._PointAt(at.x*OgeBus.GameWidth,at.y*OgeBus.GameHeight,act);}
-        protected bool Fingering(){return finger!=null;}
-        // 絵の左上 0,0・右下 1,1
-        protected Vector2 FingerAt(){return finger==null?new Vector2(-1f,-1f):new Vector2(finger.value,(fingerHigh*6+fingerLow+.5f)/36f);}
+        protected bool Fingering(){return finger!=null||across>=0;}
+        // レーザーの板だけ: 引く前の横の位置は、指している段の上へ重ねた 36 列のマス(Strip)で読む。-1 は分からない(指の板は、いつも -1)
+        private int across=-1,pressed=-1,colHigh;
+        private bool away; // レーザーが板の外に在る。押したままでも、外は外(外で離せば、選ばれない)
+        // 絵の左上 0,0・右下 1,1。横は、段を押していれば Slider の値、押したマスの上なら マスの中の値、ほかはマスの真ん中
+        protected Vector2 FingerAt()
+        {
+            if(away||finger==null&&across<0)return new Vector2(-1f,-1f);
+            float x;
+            if(finger!=null&&pressed<0)x=finger.value;
+            else x=(across+(finger!=null&&pressed==across?finger.value:.5f))/36f;
+            return new Vector2(x,(fingerHigh*6+fingerLow+.5f)/36f);
+        }
         public void _PointOn(){
-            if(!PhoneGame()||!PointBoard())return;
+            var plate=PointPlate();
+            if(plate==null||!PointBoard())return;
             _PointCancel(); // 前の指が残っていたら、離した知らせが来なかった物として取り消し、この指を新しい押しにする(2 本目の指と見分ける口は無い。時計では切らない: つまんだまま考える)
-            var plate=(touchSurface!=null?touchSurface:transform.parent.Find("PhonePad")).Find("Point");
-            if(plate==null)return;
+            pressed=-1;
             finger=plate.Find("Row"+(fingerHigh*6+fingerLow)).GetComponent<UnityEngine.UI.Slider>();
             PointFinger(1);
         }
+        // 段に入ったら、その段の上へマスを移す。次のコマでレーザーがマスに入り、列が分かる
+        public void _PointStrip()
+        {
+            if(laser==null||!laser.activeSelf)return;
+            var strip=(RectTransform)laser.transform.Find("Strip");
+            int row=fingerHigh*6+fingerLow;
+            strip.anchorMin=new Vector2(0f,(35-row)/36f);strip.anchorMax=new Vector2(1f,(36-row)/36f);
+            strip.gameObject.SetActive(true);
+        }
+        public void _PointCell()
+        {
+            var plate=PointPlate();
+            if(plate==null||!PointBoard())return;
+            _PointCancel();
+            pressed=across;
+            finger=plate.Find("Strip/Cell"+across).GetComponent<UnityEngine.UI.Slider>();
+            PointFinger(1);
+        }
+        public void _PointAway(){away=true;across=-1;PointFinger(0);} // 板から外れた
+        public void _PointBack(){away=false;} // 板へ戻った
+        public void _PointColHigh0(){colHigh=0;}
+        public void _PointColLow0(){across=colHigh*6;}
+        public void _PointColHigh1(){colHigh=1;}
+        public void _PointColLow1(){across=colHigh*6+1;}
+        public void _PointColHigh2(){colHigh=2;}
+        public void _PointColLow2(){across=colHigh*6+2;}
+        public void _PointColHigh3(){colHigh=3;}
+        public void _PointColLow3(){across=colHigh*6+3;}
+        public void _PointColHigh4(){colHigh=4;}
+        public void _PointColLow4(){across=colHigh*6+4;}
+        public void _PointColHigh5(){colHigh=5;}
+        public void _PointColLow5(){across=colHigh*6+5;}
         public void _PointOff(){if(finger==null)return;PointFinger(2);finger=null;PointFinger(0);} // 離した指は、もう何も指していない(画面の外の点)
         protected override void _PointCancel(){if(finger==null)return;PointFinger(3);finger=null;}
         public void _PointHigh0(){fingerHigh=0;}
@@ -198,4 +262,4 @@ namespace com.osakishokai.osakigameengine.us
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.5.2
+// com.osakishokai.vpm.osakigameengine 1.6.0

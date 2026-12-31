@@ -43,3 +43,4 @@ Shader "Osaki/OsakiGameEngine/AVRC/PhotoMeter"
         }
     }
 }
+// com.osakishokai.vpm.osakigameengine 1.6.0

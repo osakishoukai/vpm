@@ -176,3 +176,4 @@ Shader "Osaki/OsakiGameEngine/AVRC/Coverage"
         }
     }
 }
+// com.osakishokai.vpm.osakigameengine 1.6.0

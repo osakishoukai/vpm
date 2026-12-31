@@ -74,33 +74,13 @@ namespace com.osakishokai.osakigameengine.us
         public void _Reserve(){if(game!=null&&mine){pointing=true;jump=false;select=0;}}
 
         // ---- 指して選ぶ(規則に _PointNo を書いたゲームだけ)。どの入口も画面 960×540 の点にして渡すだけ。当たり判定は置かない ----
-        // デスクトップ = メニューと同じ視線の印、VR = 押した手の線と画面の面、スマホ = 絵の上の透明な板(OgeTouchBoard の _PointOn)
-        private bool pointLeft,pointDown;
+        // デスクトップ = メニューと同じ視線の印、ほか = 絵の上の透明な板(入口の OgeTouchBoard)
+        private bool pointDown;
         private bool PointGame(){return game!=null&&mine&&sitting&&!leaving&&!capture&&OgePlay._Game(mode)&&game._PointWanted();}
-        private bool PointRay(bool left,out Vector2 at)
+        private Vector2 PointSpot(){return new Vector2((desktopAim.x+OgeBus.GameWidth)*.5f,(OgeBus.GameHeight-desktopAim.y)*.5f);}
+        private void PointUse(bool down)
         {
-            at=new Vector2(-1f,-1f);
-            var hand=Networking.LocalPlayer.GetTrackingData(left?VRCPlayerApi.TrackingDataType.LeftHand:VRCPlayerApi.TrackingDataType.RightHand);
-            if(hand.position==Vector3.zero)return false;
-            Vector3 o=transform.parent.InverseTransformPoint(hand.position),d=transform.parent.InverseTransformDirection(hand.rotation*Vector3.forward);
-            if(Mathf.Abs(d.z)<=.001f)return false;
-            float far=(OgeBus.ScreenZ-o.z)/d.z;
-            if(far<=0f)return false;
-            o+=d*far;
-            at=new Vector2(o.x/OgeBus.GameUnitM+OgeBus.GameWidth*.5f,(OgeBus.ScreenCenterY-o.y)/OgeBus.GameUnitM+OgeBus.GameHeight*.5f);
-            return at.x>=0f&&at.x<OgeBus.GameWidth&&at.y>=0f&&at.y<OgeBus.GameHeight;
-        }
-        private Vector2 PointSpot()
-        {
-            if(opts.device==0)return new Vector2((desktopAim.x+OgeBus.GameWidth)*.5f,(OgeBus.GameHeight-desktopAim.y)*.5f);
-            Vector2 at;
-            if(!PointRay(pointLeft,out at)&&!pointDown){Vector2 other;if(PointRay(!pointLeft,out other)){pointLeft=!pointLeft;return other;}}
-            return at;
-        }
-        private void PointUse(bool down,bool left)
-        {
-            if(down)pointLeft=left;
-            else if(!pointDown||left!=pointLeft)return; // 押していない手・取り消した後の「離した」は渡さない
+            if(!down&&!pointDown)return; // 取り消した後の「離した」は渡さない
             pointDown=down;
             var at=PointSpot();
             game._PointAt(at.x,at.y,down?1:2);
@@ -118,12 +98,10 @@ namespace com.osakishokai.osakigameengine.us
         }
         private void PointMove()
         {
-            if(opts.device==2){if(Fingering())PointFinger(0);return;}
-            if(opts.device==0){
-                var head=Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
-                desktopAim=_StepDesktopAim(transform.parent.InverseTransformPoint(head.position),transform.parent.InverseTransformDirection(head.rotation*Vector3.forward));
-                desktopAimValid=true;
-            }
+            if(opts.device!=0){if(Fingering())PointFinger(0);return;}
+            var head=Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
+            desktopAim=_StepDesktopAim(transform.parent.InverseTransformPoint(head.position),transform.parent.InverseTransformDirection(head.rotation*Vector3.forward));
+            desktopAimValid=true;
             var at=PointSpot();
             game._PointAt(at.x,at.y,0);
         }
@@ -366,7 +344,8 @@ namespace com.osakishokai.osakigameengine.us
             float dt=Time.unscaledDeltaTime;
             for(int i=0;i<decks.Length;i++){
                 var d=decks[i];
-                if(Utilities.IsValid(d)&&d.audioHub==this)d._StepGain(dt);
+                // 鳴っていなくて鳴る予定も無い台は呼ばない(止める段は、大きさが 0 になった回に 1 度通っている)
+                if(Utilities.IsValid(d)&&d.audioHub==this&&(d.soundTarget>0f||d.soundGain>0f))d._StepGain(dt);
             }
         }
         public void _StepGain(float dt)
@@ -780,7 +759,7 @@ namespace com.osakishokai.osakigameengine.us
                     if(hit>=0)game._PointPress(hit);
                     return;
                 }
-                if(opts!=null&&opts.device==0&&PointGame()){PointUse(value,false);return;}
+                if(opts!=null&&opts.device==0&&PointGame()){PointUse(value);return;}
                 if(value&&game!=null&&OgePlay._ClickOn(mode,mine,sitting,capture))desktopClick=true;
                 return;
             }
@@ -788,8 +767,7 @@ namespace com.osakishokai.osakigameengine.us
             else triggerA=value;
             // 1 フレームの間に押して離しても、次の Update で一度だけ受ける(着席中・未着席とも共通)。
             int use=OgeEntry._EntryGrip(value,triggerA&&triggerB,PointGame(),OgePlay._PressOk(mine,sitting,capture));
-            if((use&1)!=0)PointUse(value,args.handType==HandType.LEFT);
-            if((use&2)!=0)PointDrop();
+            if((use&2)!=0)_PointCancel(); // 指して選ぶ場面の押しは、本体のレーザーが板で受ける。両手の引き金(中断)は、押している指しを取り消す
             if((use&4)!=0)pointing=true;
             if((use&8)!=0){if(triggerA)actionA=true;if(triggerB)actionB=true;}
         }
@@ -816,16 +794,20 @@ namespace com.osakishokai.osakigameengine.us
         public void _Music(){if(mine&&game!=null)game._Card(5);}
         public void _Effect(){if(mine&&game!=null)game._Card(6);}
 
-        private float nextHear;
+        private float nextHear,nextJoin;
+        private int beat;
         private void Update()
         {
-            if(!Utilities.IsValid(audioHub)||!audioHub.gameObject.activeInHierarchy||!audioHub.enabled)JoinAudio();
+            // 付け直し先が止めた台のままでも、探すのは 1 秒に 1 回(GameObject.Find は重い)
+            if((!Utilities.IsValid(audioHub)||!audioHub.gameObject.activeInHierarchy||!audioHub.enabled)&&Time.unscaledTime>=nextJoin){nextJoin=Time.unscaledTime+1f;JoinAudio();}
             if(audioHub==this){_StepSound();if(Time.unscaledTime>=nextCheck){_ChooseSound();_ChooseView();}}
             if(mix[0]>0)_Speak();
+            if(OgeViewOs._Doze(mine||player>=0||expected!=null,viewTier,++beat+thinTurn))return;
             if(tracing&&OgeTrace._Due(trace,_TraceNow()))_TraceMark("-");
 
             if(game!=null&&Time.unscaledTime>=nextHear){nextHear=Time.unscaledTime+.25f;_HearWorld();}
             if(SeatTick())return;
+            PointOpen(PointGame());
             RefreshPanels();
             if(!mine){
                 if(!triggerA&&!triggerB){actionA=false;actionB=false;pointing=false;}
@@ -893,4 +875,4 @@ namespace com.osakishokai.osakigameengine.us
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.5.2
+// com.osakishokai.vpm.osakigameengine 1.6.0

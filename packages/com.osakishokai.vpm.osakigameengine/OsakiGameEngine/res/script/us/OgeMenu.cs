@@ -130,6 +130,7 @@ namespace com.osakishokai.osakigameengine.us
             int cards = 15;
             int preferred = -1;
             if (view == 1) {
+                if ((flags & 32) != 0) cards = (cards << 4) | 11;
                 cards = (cards << 4) | 10;
             }
             if (view == 2) {
@@ -622,6 +623,7 @@ namespace com.osakishokai.osakigameengine.us
             if (id >= 5 && id <= 7 && s[0] == 2) return 18;
             if (s[0] == 1) {
                 if (id == 10) return 21;
+                if (id == 11) return 9;
             }
             if (s[0] == 2) {
                 if (id == 0) return 2;
@@ -701,6 +703,10 @@ namespace com.osakishokai.osakigameengine.us
             if (s[0] == 1) {
                 if ((s[26] & 1024) != 0) {
                     OgeMenu._CardRow(to, n, 10, OgeMenu._Order(s, 10), 480, 334, 260, 68);
+                    n++;
+                }
+                if ((s[26] & 2048) != 0) {
+                    OgeMenu._CardRow(to, n, 11, OgeMenu._Order(s, 11), 75, ((float)(510.67d)), 126, 45);
                     n++;
                 }
             }
@@ -894,4 +900,4 @@ namespace com.osakishokai.osakigameengine.us
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.5.2
+// com.osakishokai.vpm.osakigameengine 1.6.0

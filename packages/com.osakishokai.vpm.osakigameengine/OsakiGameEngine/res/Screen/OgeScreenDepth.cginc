@@ -15,3 +15,4 @@ Stage vert(InVertex v){
     return o;
 }
 float4 frag(Stage i):SV_Target { return float4(0.,0.,0.,1.); }
+// com.osakishokai.vpm.osakigameengine 1.6.0

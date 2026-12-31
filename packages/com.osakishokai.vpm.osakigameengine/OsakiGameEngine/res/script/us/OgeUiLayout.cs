@@ -21,6 +21,7 @@ namespace com.osakishokai.osakigameengine.us
         {
             if (btnId == 1 && (view == 2 || view == 4 || view == 5 || view == 6 || view == 7 || view == 10 || view == 31)) return UiLeaveRect(view, dev);
             if (view == 1 && btnId == 10) return new Vector4(480f,334f,260f,68f);
+            if (view == 1 && btnId == 11) return new Vector4(75f,510.67f,126f,45f);
             if (view == 2 && btnId == 0) return new Vector4(480f,334f,260f,56f);
             if (view == 2 && btnId == 2) return new Vector4(65f,510.67f,106f,45f);
             if (view == 2 && btnId == 3) return new Vector4(176f,510.67f,100f,45f);
@@ -58,4 +59,4 @@ namespace com.osakishokai.osakigameengine.us
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.5.2
+// com.osakishokai.vpm.osakigameengine 1.6.0

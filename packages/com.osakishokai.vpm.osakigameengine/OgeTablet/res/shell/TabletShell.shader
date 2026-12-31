@@ -73,3 +73,4 @@ Shader "Osaki/OgeTablet/TabletShell"
         }
     }
 }
+// com.osakishokai.vpm.osakigameengine 1.6.0

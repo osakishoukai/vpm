@@ -51,6 +51,9 @@ namespace com.osakishokai.osakigameengine.us
         public static int _ThinEvery(bool mine, int tier, bool empty, float dist) {
             return mine ? 1 : (tier == 0 ? 63 : (dist > 3.0d ? 7 : (empty ? 3 : 1)));
         }
+        public static bool _Doze(bool busy, int tier, int beat) {
+            return !busy && tier == 0 && (beat & 7) != 0;
+        }
         public static bool _ThinDue(int frame, int turn, int every) {
             return ((frame + turn) & every) == 0;
         }
@@ -80,4 +83,4 @@ namespace com.osakishokai.osakigameengine.us
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.5.2
+// com.osakishokai.vpm.osakigameengine 1.6.0
