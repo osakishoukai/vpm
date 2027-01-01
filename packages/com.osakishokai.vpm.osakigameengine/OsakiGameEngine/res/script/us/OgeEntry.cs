@@ -53,7 +53,7 @@ namespace com.osakishokai.osakigameengine.us
             p[8] = (p[1] & 1024) != 0 ? 0 : lift || (way & 12) != 0 ? OgeEntry._StickJump(lift ? 0 : fx, lift ? 1 : fy, p[8]) : 0;
             int grip = p[1] >> 8 & 3;
             if (grip == 3 && p[6] < 40) p[6] = p[6] + 1;
-            return sent & 240 | way | (p[3] != 0 ? p[3] : p[4]) << 8 | (grip == 3 && p[6] >= 40 ? 128 : 0) | ((grip == 1 || grip == 2) && (p[5] & 12) == 0 ? 2048 : 0) | p[8] << 12 | (grip == 1 && (p[5] & 8) == 0 ? 16384 : 0);
+            return sent & 240 | way | (p[3] != 0 ? p[3] : p[4]) << 8 | (grip == 3 && p[6] >= 40 ? 128 : 0) | ((grip == 1 || grip == 2) && (p[5] & 12) == 0 ? 2048 : 0) | p[8] << 12;
         }
         public static int _EntryShow(int takes, bool phone) {
             if (!phone) return 0;
@@ -142,4 +142,4 @@ namespace com.osakishokai.osakigameengine.us
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.0
+// com.osakishokai.vpm.osakigameengine 1.8.1

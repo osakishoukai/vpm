@@ -39,4 +39,4 @@ namespace com.osakishokai.osakigameengine.us
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.0
+// com.osakishokai.vpm.osakigameengine 1.8.1

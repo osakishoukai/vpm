@@ -84,6 +84,9 @@ namespace com.osakishokai.osakigameengine.us
             a[15] = 1;
         }
         public static int _SongTurn(float[] a, int stage, int want, bool ready, float volume, float duck, int cue, float dt) {
+            if (stage == 0) {
+                duck = 0;
+            }
             int was = ((int)(a[12]));
             int now = OgeMenu._SongNext(was, want, ready, a[9]);
             int go = now == was ? 0 : 2;
@@ -133,4 +136,4 @@ namespace com.osakishokai.osakigameengine.us
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.0
+// com.osakishokai.vpm.osakigameengine 1.8.1
