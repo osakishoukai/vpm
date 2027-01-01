@@ -38,4 +38,4 @@ Shader "Osaki/OsakiGameEngine/AVRC/PhotoBins"
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.2
+// com.osakishokai.vpm.osakigameengine 1.8.3

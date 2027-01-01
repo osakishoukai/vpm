@@ -104,6 +104,9 @@
 #ifndef OGE_C_28225e
 #define OGE_C_28225e 0x28225e
 #endif
+#ifndef OGE_C_321466
+#define OGE_C_321466 0x321466
+#endif
 #ifndef OGE_C_3a0f46
 #define OGE_C_3a0f46 0x3a0f46
 #endif
@@ -412,14 +415,32 @@ float brandDistance(float2 uv){
     q=min(q,min(brandBox(p,700.5,170.,756.5,398.),brandBox(p,670.5,170.,756.5,250.)));
     return min(min(o,z),min(a,q));
 }
+#define OZAQ_RIM 6.32
+#define OZAQ_RIM_INK OGE_C_321466
+#define OZAQ_RIM_PAD 12.
 float ozaqInk(float2 uv,float2 dx,float2 dy){
     float d=brandDistance(uv);
     return ogeEdgeAt(d,abs(brandDistance(uv+dx)-d)+abs(brandDistance(uv+dy)-d),0.);
 }
+float ozaqRim(float2 uv,float2 dx,float2 dy){
+    float d=brandDistance(uv);
+    return ogeEdgeAt(d-OZAQ_RIM,abs(brandDistance(uv+dx)-d)+abs(brandDistance(uv+dy)-d),0.);
+}
 float ozaq(float2 uv){return ozaqInk(uv,ogeStep.xy,ogeStep.zw);}
 Quad ogeLogo(float x,float y,float high,float4 tint){return box(-13,float2(x,y),float2(high*(782./316.),high),0.,tint);}
+Quad ogeRimLogo(float x,float y,float high,float4 tint){
+    Quad q=box(-13,float2(x,y),float2(high*((782.+2.*OZAQ_RIM_PAD)/316.),high*((316.+2.*OZAQ_RIM_PAD)/316.)),0.,tint);
+    q.tag.z=1.;
+    return q;
+}
 float4 ogeInk(float4 t);
-float4 ogeLogoShade(float2 uv,float4 tint,float2 size){return ogeInk(float4(tint.rgb,tint.a*ogeEdge(-brandDistance(uv)*size.x/(782.*max(.0001,(ogeDots.x+ogeDots.y)*.5)))));}
+float4 ogeLogoShade(float2 uv,float rim,float4 tint,float2 size){
+    float pad=rim*OZAQ_RIM_PAD;
+    float2 wide=float2(782.,316.)+2.*pad;
+    float d=brandDistance((uv*wide-pad)/float2(782.,316.)),k=size.x/ogeDen(wide.x*max(.0001,(ogeDots.x+ogeDots.y)*.5));
+    float ink=ogeEdge(-d*k),all=max(ink,rim*ogeEdge((OZAQ_RIM-d)*k));
+    return ogeInk(float4(lerp(rgba(OZAQ_RIM_INK,1.).rgb,tint.rgb,ink/ogeDen(max(.0001,all))),tint.a*all));
+}
 #ifdef GL_ES
 uniform float _OgeTime;
 float ogeTime(){return _OgeTime;}
@@ -4470,7 +4491,7 @@ Quad ogeTitleWord(int n_j){
     return r_;
 }
 Quad ogeTitleLogo(){
-    return ogeLogo(float(OGE_LOGO_X),float(OGE_LOGO_Y),63.2,rgba(OGE_LOGO_INK,1.));
+    return ogeRimLogo(float(OGE_LOGO_X),float(OGE_LOGO_Y),63.2,rgba(OGE_LOGO_INK,1.));
 }
 Quad ogeForgetPart(int n_j){
     Quad r_=off();
@@ -5423,4 +5444,4 @@ Quad ogeGameCompose(int id);
 #if defined(OGE_USE_TITLE)
 Quad ogeSceneCompose(int id){if(ogeSceneTitle())return off();return ogeGameCompose(id);}
 #endif
-// com.osakishokai.vpm.osakigameengine 1.8.2
+// com.osakishokai.vpm.osakigameengine 1.8.3

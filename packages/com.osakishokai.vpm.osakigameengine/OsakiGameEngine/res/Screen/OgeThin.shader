@@ -31,4 +31,4 @@ Shader "Osaki/OsakiGameEngine/OGE/Thin"
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.2
+// com.osakishokai.vpm.osakigameengine 1.8.3

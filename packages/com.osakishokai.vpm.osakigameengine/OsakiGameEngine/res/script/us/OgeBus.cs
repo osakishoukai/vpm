@@ -83,4 +83,4 @@ namespace com.osakishokai.osakigameengine.us
         [System.NonSerialized] public OgeDeck soundDeck;
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.2
+// com.osakishokai.vpm.osakigameengine 1.8.3

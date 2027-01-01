@@ -1022,7 +1022,7 @@ float4 shade(float2 uv,float2 pos,float4 tag,float4 tint,float4 rect0,float2 siz
 #ifndef OGE_GAME_ONLY
 #endif
     if(OGE_P_30_32||OGE_P_60)return ogeGlyphShade(piece,uv,tag,tint,size);
-    if(OGE_P_13)return ogeLogoShade(uv,tint,size);
+    if(OGE_P_13)return ogeLogoShade(uv,tag.z,tint,size);
     if(OGE_P_94)return ogeStarShade(uv,tint,size);
 #if 1
 #endif
@@ -1313,4 +1313,4 @@ float4 frag(Stage i):SV_Target {
     float4 c=shade(i.uv,i.pos,i.tag,i.tint,i.rect0,i.size,i.geom);
     return OGE_STAYED(toFilm(c,i.tag,i.pos));
 }
-// com.osakishokai.vpm.osakigameengine 1.8.2
+// com.osakishokai.vpm.osakigameengine 1.8.3
