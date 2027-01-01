@@ -11,4 +11,4 @@ namespace com.osakishokai.osakigameengine.us
         public override void OnStationExited(VRCPlayerApi player){cabinet._Left(player,gameObject);}
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.6
+// com.osakishokai.vpm.osakigameengine 1.8.7

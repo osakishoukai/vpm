@@ -212,4 +212,4 @@ namespace com.osakishokai.osakigameengine.us
         protected override void ShowGuide(bool headset){if(port!=null)port._RefreshUi();}
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.6
+// com.osakishokai.vpm.osakigameengine 1.8.7
