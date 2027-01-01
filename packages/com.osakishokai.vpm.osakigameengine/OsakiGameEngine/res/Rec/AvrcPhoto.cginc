@@ -35,4 +35,4 @@ float4 AvrcDevelop(float4 raw, float gain)
     return float4(max(raw.rgb, rgb * raw.a), raw.a);
 }
 #endif
-// com.osakishokai.vpm.osakigameengine 1.6.2
+// com.osakishokai.vpm.osakigameengine 1.7.0

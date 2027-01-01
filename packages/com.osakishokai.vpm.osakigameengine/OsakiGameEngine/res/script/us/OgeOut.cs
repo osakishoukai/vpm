@@ -97,4 +97,4 @@ namespace com.osakishokai.osakigameengine.us
         public void _Show(Color[] row){data.SetPixels(row);data.Apply(false,false);}
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.6.2
+// com.osakishokai.vpm.osakigameengine 1.7.0

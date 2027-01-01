@@ -63,4 +63,4 @@ namespace com.osakishokai.osakigameengine.us
         private void Show(){if(label!=null)label.text="[開発用] 体の置き方\n"+Name(_Mode())+"\n(押すと次へ)";}
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.6.2
+// com.osakishokai.vpm.osakigameengine 1.7.0

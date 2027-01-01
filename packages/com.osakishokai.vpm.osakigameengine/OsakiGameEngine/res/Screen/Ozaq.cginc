@@ -26,4 +26,4 @@ float ozaqInk(float2 uv,float2 dx,float2 dy){
     float d=brandDistance(uv);
     return ogeEdgeAt(d,abs(brandDistance(uv+dx)-d)+abs(brandDistance(uv+dy)-d),0.);
 }
-// com.osakishokai.vpm.osakigameengine 1.6.2
+// com.osakishokai.vpm.osakigameengine 1.7.0
