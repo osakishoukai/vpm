@@ -314,4 +314,4 @@ Shader "Osaki/OsakiGameEngine/OGE/Cabinet"
     }
     Fallback Off
 }
-// com.osakishokai.vpm.osakigameengine 1.8.1
+// com.osakishokai.vpm.osakigameengine 1.8.2

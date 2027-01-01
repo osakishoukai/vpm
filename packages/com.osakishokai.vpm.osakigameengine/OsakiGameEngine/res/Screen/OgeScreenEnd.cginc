@@ -578,13 +578,6 @@ Quad ogeResCard(int n_j0){
         }
     }
 #endif
-#if (ORS_LIST==1)
-    {
-        if((n_part==11)){
-            n_q=ogeResultList(n_j,float4(n_px,356.,n_W,204.),n_t);
-        }
-    }
-#else
 #if (ORS_STATS>0)
     {
         if(((n_part>=11)&&(n_part<=13))){
@@ -629,7 +622,6 @@ Quad ogeResCard(int n_j0){
             }
         }
     }
-#endif
 #endif
 #if (ORS_RANK==1)
     {
@@ -1321,4 +1313,4 @@ float4 frag(Stage i):SV_Target {
     float4 c=shade(i.uv,i.pos,i.tag,i.tint,i.rect0,i.size,i.geom);
     return OGE_STAYED(toFilm(c,i.tag,i.pos));
 }
-// com.osakishokai.vpm.osakigameengine 1.8.1
+// com.osakishokai.vpm.osakigameengine 1.8.2

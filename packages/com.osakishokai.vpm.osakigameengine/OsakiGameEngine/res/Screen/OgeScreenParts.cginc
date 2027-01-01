@@ -5201,7 +5201,8 @@ Quad ogeSceneBack(int n_j){
     bool d_=false;
 #if defined(OGE_TITLE_TYPE)
     {
-        if((state((ROW_OS_RESULT+1)).x>0.5)){
+        float n_scene=state((ROW_OS_RESULT+1)).x;
+        if(((n_scene>0.5)&&(n_scene<2.5))){
             r_=off();
             d_=true;
         }
@@ -5422,4 +5423,4 @@ Quad ogeGameCompose(int id);
 #if defined(OGE_USE_TITLE)
 Quad ogeSceneCompose(int id){if(ogeSceneTitle())return off();return ogeGameCompose(id);}
 #endif
-// com.osakishokai.vpm.osakigameengine 1.8.1
+// com.osakishokai.vpm.osakigameengine 1.8.2
