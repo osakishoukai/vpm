@@ -760,7 +760,7 @@ Quad ogeGuidePart(int j){
 #ifdef OGE_K_COACH
 Quad ogeCoachRow(int j){
     int n=j/19,k=j-n*19,c=ogeGuideDevice()*4+n,v=int(state(ROW_OS_MENU_DEVICE).w+.5);
-    if(n>3 OGE_K_COACH_WATCH)return off();
+    if(n>3)return off();
     float4 a=OGE_K_COACH_A;
     float4 b=OGE_K_COACH_B;
     int mask=int(b.y+.5),seen=v-(v/512)*512,fresh=v/512-(v/262144)*512,r=int(b.x+.5),way=int(b.w+.5);
@@ -1321,4 +1321,4 @@ float4 frag(Stage i):SV_Target {
     float4 c=shade(i.uv,i.pos,i.tag,i.tint,i.rect0,i.size,i.geom);
     return OGE_STAYED(toFilm(c,i.tag,i.pos));
 }
-// com.osakishokai.vpm.osakigameengine 1.7.2
+// com.osakishokai.vpm.osakigameengine 1.8.0

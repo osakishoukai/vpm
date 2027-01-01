@@ -371,4 +371,4 @@ float ogeCut(float d){return ogeEdgeAt(d,(ogeDots.x+ogeDots.y)*.5,0.);}
 static float4 ogeRimNow;
 static float4 ogeCastNow;
 void ogeBegin(float4 uvStep,float4 atStep,float2 size){OGE_STAY(dot(uvStep,float4(1.,1.,1.,1.))+dot(atStep,float4(1.,1.,1.,1.)));ogeStep=uvStep;ogeStepAt=atStep;ogeDots=ogePixel(size);}
-// com.osakishokai.vpm.osakigameengine 1.7.2
+// com.osakishokai.vpm.osakigameengine 1.8.0

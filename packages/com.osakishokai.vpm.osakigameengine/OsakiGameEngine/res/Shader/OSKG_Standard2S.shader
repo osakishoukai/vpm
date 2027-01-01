@@ -84,4 +84,4 @@ Shader "Osaki/OsakiGameEngine/Standard2S"
     }
     FallBack "Diffuse"
 }
-// com.osakishokai.vpm.osakigameengine 1.7.2
+// com.osakishokai.vpm.osakigameengine 1.8.0
