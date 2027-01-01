@@ -12,4 +12,4 @@ namespace com.osakishokai.osakigameengine.us
         public OgePhotoBoard board;
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.7.1
+// com.osakishokai.vpm.osakigameengine 1.7.2
