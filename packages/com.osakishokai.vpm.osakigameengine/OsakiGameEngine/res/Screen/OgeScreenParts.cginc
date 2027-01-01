@@ -104,9 +104,6 @@
 #ifndef OGE_C_28225e
 #define OGE_C_28225e 0x28225e
 #endif
-#ifndef OGE_C_321466
-#define OGE_C_321466 0x321466
-#endif
 #ifndef OGE_C_3a0f46
 #define OGE_C_3a0f46 0x3a0f46
 #endif
@@ -415,8 +412,8 @@ float brandDistance(float2 uv){
     q=min(q,min(brandBox(p,700.5,170.,756.5,398.),brandBox(p,670.5,170.,756.5,250.)));
     return min(min(o,z),min(a,q));
 }
-#define OZAQ_RIM 6.32
-#define OZAQ_RIM_INK OGE_C_321466
+#define OZAQ_RIM 15.8
+#define OZAQ_RIM_INK OGE_C_000000
 #define OZAQ_RIM_PAD 12.
 float ozaqInk(float2 uv,float2 dx,float2 dy){
     float d=brandDistance(uv);
@@ -5444,4 +5441,4 @@ Quad ogeGameCompose(int id);
 #if defined(OGE_USE_TITLE)
 Quad ogeSceneCompose(int id){if(ogeSceneTitle())return off();return ogeGameCompose(id);}
 #endif
-// com.osakishokai.vpm.osakigameengine 1.8.3
+// com.osakishokai.vpm.osakigameengine 1.8.4

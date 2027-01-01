@@ -298,8 +298,8 @@ Shader "Osaki/OsakiGameEngine/OGE/Cabinet"
                 float2 uv=.5+side/float2(.2346,.0948);
                 if(abs(i.model.x)>.849&&all(abs(uv-.5)<.53)){
                     float2 du=float2(sign(i.model.x)*stepX.z,-stepX.y)/float2(.2346,.0948),dv=float2(sign(i.model.x)*stepY.z,-stepY.y)/float2(.2346,.0948);
-                    rgb=lerp(rgb,half3(.032,.007,.133)*lerp(.08h,1,a),ozaqRim(uv,du,dv)); // 縁取り = OZAQ_RIM_INK のリニア値
-                    rgb=lerp(rgb,trim*.85h*lerp(.08h,1,a),ozaqInk(uv,du,dv));
+                    rgb=lerp(rgb,half3(0,0,0),ozaqRim(uv,du,dv)); // 縁取り = OZAQ_RIM_INK(黒)
+                    rgb=lerp(rgb,half3(.85,.85,.85)*lerp(.08h,1,a),ozaqInk(uv,du,dv)); // 字は白
                 }
                 if(_ScreenColor.a>0&&id!=3&&id!=4&&id!=5&&id!=6&&id!=7&&abs(i.model.x)<.86&&i.model.z<0){
                     float3 mn=normalize(mul((float3x3)unity_WorldToObject,n));
@@ -317,4 +317,4 @@ Shader "Osaki/OsakiGameEngine/OGE/Cabinet"
     }
     Fallback Off
 }
-// com.osakishokai.vpm.osakigameengine 1.8.3
+// com.osakishokai.vpm.osakigameengine 1.8.4

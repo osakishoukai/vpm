@@ -21,9 +21,9 @@ float brandDistance(float2 uv){
     q=min(q,min(brandBox(p,700.5,170.,756.5,398.),brandBox(p,670.5,170.,756.5,250.)));
     return min(min(o,z),min(a,q));
 }
-// 縁取り(太さ = ロゴの高さの 2% = 316*.02)。色は濃い紫(筐体の材質にも同じ色を書く)
-#define OZAQ_RIM 6.32
-#define OZAQ_RIM_INK 0x321466
+// 縁取り(太さ = ロゴの高さの 5% = 316*.05)。色は黒で、ぼかさない(筐体の材質にも同じ色を書く)。中の字は白
+#define OZAQ_RIM 15.8
+#define OZAQ_RIM_INK 0x000000
 // 札に足す余白(原画の単位。縁と、その外の画素の幅)
 #define OZAQ_RIM_PAD 12.
 // dx・dy = uv が、右隣・下隣の画素までに動く量。画面の外(筐体・タブレットの材質)は、塗りの一番初めで測って渡す
@@ -36,4 +36,4 @@ float ozaqRim(float2 uv,float2 dx,float2 dy){
     float d=brandDistance(uv);
     return ogeEdgeAt(d-OZAQ_RIM,abs(brandDistance(uv+dx)-d)+abs(brandDistance(uv+dy)-d),0.);
 }
-// com.osakishokai.vpm.osakigameengine 1.8.3
+// com.osakishokai.vpm.osakigameengine 1.8.4
