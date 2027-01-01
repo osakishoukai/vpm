@@ -36,4 +36,4 @@ float ozaqRim(float2 uv,float2 dx,float2 dy){
     float d=brandDistance(uv);
     return ogeEdgeAt(d-OZAQ_RIM,abs(brandDistance(uv+dx)-d)+abs(brandDistance(uv+dy)-d),0.);
 }
-// com.osakishokai.vpm.osakigameengine 1.8.4
+// com.osakishokai.vpm.osakigameengine 1.8.5
