@@ -20,4 +20,4 @@ Shader "Osaki/OsakiGameEngine/AVRC/Fade"
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.5
+// com.osakishokai.vpm.osakigameengine 1.8.6
