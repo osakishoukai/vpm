@@ -4939,7 +4939,7 @@ Quad ogePhotoCard(int n_j0,float n_t){
     int n_part=int((n_part_f+0.5));
     float n_wide=((n_count<1)?20.:((ogeRunLen(0,17,0)==0)?848.:((n_count>4)?664.:float((28+(148*n_count))))));
     float n_lineW=ogeWordWidth(ogeRankLine(n_rank),1.);
-    float n_lineS=((n_lineW>200.)?1.5:2.);
+    float n_lineS=min(((n_lineW>200.)?1.5:2.),(272./max(1.,n_lineW)));
     float n_nameW=ogeWordWidth(ogeRankWord(n_rank),1.);
     Quad n_q=off();
     if((n_part==0)){
@@ -4947,7 +4947,7 @@ Quad ogePhotoCard(int n_j0,float n_t){
             n_q=ogePhotoBack(n_j,(n_flags/4),n_rank,n_t);
         }
         if(((n_j==64)&&(n_lineW>.0005))){
-            n_q=ogeBand((36.+((n_lineW*n_lineS)*0.5)),360.,((n_lineW*n_lineS)+90.),44.,0.28,0.32,OGE_C_0c0824,0.94);
+            n_q=ogeBand(150.,360.,((n_lineW*n_lineS)+90.),44.,0.28,0.32,OGE_C_0c0824,0.94);
         }
     }
     if((n_part==1)){
@@ -5046,7 +5046,7 @@ Quad ogePhotoCard(int n_j0,float n_t){
 #endif
     }
     if((n_part==19)){
-        n_q=ogeRunPop(0,ogeRankLine(n_rank),0,n_j,36.,360.,n_lineS,0,rgba(((n_tier>=5)?OGE_C_fffaf0:n_ink),1.));
+        n_q=ogeRunPop(0,ogeRankLine(n_rank),0,n_j,150.,360.,n_lineS,1,rgba(((n_tier>=5)?OGE_C_fffaf0:n_ink),1.));
     }
     if(((n_part==20)&&ogeBit(n_flags,1))){
         if((n_j<3)){
@@ -5441,4 +5441,4 @@ Quad ogeGameCompose(int id);
 #if defined(OGE_USE_TITLE)
 Quad ogeSceneCompose(int id){if(ogeSceneTitle())return off();return ogeGameCompose(id);}
 #endif
-// com.osakishokai.vpm.osakigameengine 1.8.8
+// com.osakishokai.vpm.osakigameengine 1.8.9

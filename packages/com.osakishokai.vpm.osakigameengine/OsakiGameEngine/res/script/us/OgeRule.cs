@@ -62,4 +62,4 @@ namespace com.osakishokai.osakigameengine.us
         public virtual void _OsLookFoot(float v){}
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.8
+// com.osakishokai.vpm.osakigameengine 1.8.9
