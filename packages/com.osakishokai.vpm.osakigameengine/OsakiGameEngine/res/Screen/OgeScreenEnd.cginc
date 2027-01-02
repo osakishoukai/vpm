@@ -1313,4 +1313,4 @@ float4 frag(Stage i):SV_Target {
     float4 c=shade(i.uv,i.pos,i.tag,i.tint,i.rect0,i.size,i.geom);
     return OGE_STAYED(toFilm(c,i.tag,i.pos));
 }
-// com.osakishokai.vpm.osakigameengine 1.8.11
+// com.osakishokai.vpm.osakigameengine 1.8.12

@@ -1,7 +1,7 @@
 {
   "name": "com.osakishokai.vpm.osakigameengine",
   "displayName": "Osaki Game Engine",
-  "version": "1.8.11",
+  "version": "1.8.12",
   "unity": "2022.3",
   "license": "MIT",
   "description": "大崎のゲーム機(OGE)のランタイム。OGE で作ったゲームの筐体が使う U#・エディタ拡張・シェーダー(モデル・画像・音は各作品の側)",
@@ -110,5 +110,5 @@
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\OsakiGameEngineLogger.cs": "",
     "Assets\\Osaki\\OsakiGameEngine\\res\\script\\us\\com.osakishokai.osakigameengine.us.asmdef": ""
   },
-  "url": "https://github.com/osakishoukai/vpm/releases/download/osakigameengine-1.8.11/com.osakishokai.vpm.osakigameengine-1.8.11.zip"
+  "url": "https://github.com/osakishoukai/vpm/releases/download/osakigameengine-1.8.12/com.osakishokai.vpm.osakigameengine-1.8.12.zip"
 }
