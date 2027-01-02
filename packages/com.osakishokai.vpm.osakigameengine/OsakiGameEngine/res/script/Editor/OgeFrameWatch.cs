@@ -81,4 +81,4 @@ namespace com.osakishokai.osakigameengine.editor
         internal static T Quiet<T>(Func<T> work){bool b=busy;busy=true;try{return work();}finally{busy=b;Learn();}}
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.15
+// com.osakishokai.vpm.osakigameengine 1.9.0

@@ -1474,6 +1474,15 @@ Quad heroHold(Quad q){
 #endif
     return q;
 }
+Quad heroCut(Quad q,float rate){
+    int p=int(floor(q.tag.x+.5));
+    if(rate<=0.||(p!=-109&&p!=-2004&&p!=-2046&&p!=-2006))return q;
+    q.tag.z=floor(q.tag.z+.5)+.49*sat(rate);return q;
+}
+float ogeHeroKiri(float y,float pose){
+    float c=pose-floor(pose+.5);
+    return c>.001&&y>.816-c*1.1796?OGE_NIL:1.;
+}
 #ifndef OGE_HERO_LINE
 #define OGE_HERO_LINE float3(.0094,.0050,.0203)
 #endif
@@ -1506,7 +1515,7 @@ float4 heroLined(float2 uv,float pose,float2 size,float3 color,float thick){
         }
         r+=float4(color,1.)*ogeEdge((wide-edge)/per)*(1.-body);
     }
-    return r;
+    return r*ogeHeroKiri(uv.y,pose);
 }
 float2 heroBend(float2 uv,float lean){
     if(lean==0.)return uv;
@@ -2380,7 +2389,7 @@ float4 mutekiShade(int piece,float2 uv,float2 pos,float4 tag,float4 tint,float2 
     }
     float4 fore=_mutekiRise(uv,size,1.-tint.x,k,1.);
     r=fore+r*(1.-fore.a);
-    return r*tint.a;
+    return r*tint.a*ogeHeroKiri(uv.y,tag.z);
 }
 #endif
 #if defined(OGE_USE_KIT_ME) || defined(OGE_OSKIT_ME)
@@ -3392,7 +3401,7 @@ Quad ogeTrail(Quad q,int no,int k,int color){
     float left=1.-(s.w-1.)/24.;
     if(s.w<.5)q.box.zw=float2(0.,0.);
     q.box.xy+=s.xy;
-    if(p==-109||p==-2004){q.tag.x=-2006.;if(s.z>-.5)q.tag.z=s.z;q.tint.rgb=dye.rgb;}
+    if(p==-109||p==-2004){q.tag.x=-2006.;if(s.z>-.5)q.tag.z=s.z+(q.tag.z-floor(q.tag.z+.5));q.tint.rgb=dye.rgb;}
     else q.tint.rgb*=dye.rgb;
     q.tint.a*=.55*left*left;
     return q;
@@ -3402,7 +3411,8 @@ float4 trailShade(int piece,float2 uv,float2 pos,float4 tag,float4 tint,float2 s
     float3 dye=tint.rgb;
     float deep=.8*(max(dye.r,max(dye.g,dye.b))-min(dye.r,min(dye.g,dye.b)));
     float3 c=lerp(t.rgb*dye,dye*(.45+.55*dot(t.rgb,float3(.3,.59,.11))),deep);
-    float a=t.a*tint.a;
+    float cut=tag.z-floor(tag.z+.5),a=t.a*tint.a;
+    if(cut>.001&&uv.y>.816-cut*1.1796)a=0.;
     return float4(ogeLight(clamp(c,0.,1.))*a,a);
 }
 #endif
@@ -5441,4 +5451,4 @@ Quad ogeGameCompose(int id);
 #if defined(OGE_USE_TITLE)
 Quad ogeSceneCompose(int id){if(ogeSceneTitle())return off();return ogeGameCompose(id);}
 #endif
-// com.osakishokai.vpm.osakigameengine 1.8.15
+// com.osakishokai.vpm.osakigameengine 1.9.0

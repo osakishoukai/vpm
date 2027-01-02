@@ -37,4 +37,4 @@ namespace com.osakishokai.osakigameengine.us
         private static bool _Mine(string trace){return trace=="hitsuji 1cd1607cfe466f5da5024800abce480cbe5cd286 oge-base-180";}
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.15
+// com.osakishokai.vpm.osakigameengine 1.9.0
