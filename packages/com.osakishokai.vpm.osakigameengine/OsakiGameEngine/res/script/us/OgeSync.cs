@@ -40,7 +40,7 @@ namespace com.osakishokai.osakigameengine.us
             koma=0;keyN=0;keyLast=0;lost=false;hold=0;saidKoma=0;gift=false;landed=false;gifts=0;
             seen=0;tellN=0;endAt=-1;held=false;ended=false;warm=0;watchDebt=0f;
             OgeWatchOs._FaceFrom(look,0);
-            cheers=OgeUreta._Cheers(trace,cheers);
+            this._SashiAtama(trace,ref cheers,ref sashiMemo);
         }
         // ---- 押しの替わり目の控え。遊ぶ人は知らせに入れる分、見る人はこれから使う分 ----
         private int koma; // この回で規則を進めたコマの数(絵を止める間も数える。g.tick は止まる)
@@ -83,6 +83,7 @@ namespace com.osakishokai.osakigameengine.us
         protected bool told; // 台が始めた回だけを見せる。題の釦から規則が自分で始める物(CPU 観戦・くじ)の間、見る人は題のまま
         protected bool gift; // 次に回すコマに、応援が届いている
         protected bool landed; // 着いた応援を、まだ規則に起こしていない
+        private int sashiMemo; // 差し込み口の控え。本流は読まない
         private int gifts;   // この回に届いた応援の数。見る人は、もう聞いた数
         private float said=-9f;
         protected bool owe;  // 言う事が在る(始まり・押し・止めた・終わり)
@@ -97,12 +98,13 @@ namespace com.osakishokai.osakigameengine.us
         {
             koma++;
             int push=OgeWatchOs._Push(bits,gift);
-            push=OgeUreta._Tell(trace,g,push);
+            this._SashiOkuru(trace,g,ref push);
             if(gift)gifts++;
             gift=false;
             if(push!=hold)Keep(koma,push);
             hold=OgeWatchOs._Held(push);
-            if(landed&&OgeUreta._Ready(trace,g.tick)){landed=false;gift=true;g._Cheer();}
+            this._SashiOuen(trace,g.tick,ref landed,ref sashiMemo);
+            if(landed){landed=false;gift=true;g._Cheer();}
         }
         // 今を 1 つ言う。詰まっていれば言わない(空いたら、その時の今を言う)
         public override void _Publish()
@@ -301,13 +303,13 @@ namespace com.osakishokai.osakigameengine.us
             if(cheers&&!ended&&(gift||OgeWatchOs._Gifted(push)))g._Cheer();
             gift=false;
             g._Tick(OgeWatchOs._Push(push,false));
-            OgeUreta._Hear(trace,g,push);
+            this._SashiMiru(trace,g,push);
             int now=g._Mode(),stay=OgeWatchOs._Wait(now,ended||OgeWatchOs._Ends(endAt,koma));
             if(stay!=now){g.SetProgramVariable("mode",stay);loud=false;}
             g._OsTick();
             n=0;
             for(int i=0;i<tellN;i++){
-                if(tellAt[i]<=koma&&tellAt[i]!=endAt){real=tellScore[i];OgeUreta._Step(trace,g,real);continue;}
+                if(tellAt[i]<=koma&&tellAt[i]!=endAt){real=tellScore[i];this._SashiTen(trace,g,real);continue;}
                 tellAt[n]=tellAt[i];tellScore[n++]=tellScore[i];
             }
             tellN=n;
@@ -346,4 +348,4 @@ namespace com.osakishokai.osakigameengine.us
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.7
+// com.osakishokai.vpm.osakigameengine 1.8.8
