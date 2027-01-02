@@ -53,4 +53,4 @@ Shader "Osaki/OsakiGameEngine/AVRC/Loading"
         }
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.9
+// com.osakishokai.vpm.osakigameengine 1.8.10
