@@ -11,4 +11,4 @@ namespace com.osakishokai.osakigameengine.us
         public static void _SashiTen(this object o,string trace,OgeRule g,double score){} // 見る人が、知らせの得点の所まで来た
     }
 }
-// com.osakishokai.vpm.osakigameengine 1.8.12
+// com.osakishokai.vpm.osakigameengine 1.8.13
