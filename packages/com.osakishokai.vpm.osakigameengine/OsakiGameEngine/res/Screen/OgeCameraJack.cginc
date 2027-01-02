@@ -55,4 +55,4 @@ float4 ogeJackMark(float2 uv)
     float ink = smoothstep(8.5, 9.5, lens) + 1. - smoothstep(5., 6., lens);
     return float4(lerp(float3(.012,.02,.032), float3(.38,.48,.59), ink), 1.);
 }
-// com.osakishokai.vpm.osakigameengine 1.8.14
+// com.osakishokai.vpm.osakigameengine 1.8.15

@@ -5441,4 +5441,4 @@ Quad ogeGameCompose(int id);
 #if defined(OGE_USE_TITLE)
 Quad ogeSceneCompose(int id){if(ogeSceneTitle())return off();return ogeGameCompose(id);}
 #endif
-// com.osakishokai.vpm.osakigameengine 1.8.14
+// com.osakishokai.vpm.osakigameengine 1.8.15
